@@ -1,0 +1,111 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Tests (${{ matrix.os }}, Python ${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - macos-14
+          - windows-2022
+        python-version:
+          - "3.12"
+
+    env:
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: "utf-8"
+
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+
+      - name: Installer Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Installer uv (version figée)
+        run: python -m pip install "uv==0.13.13"
+
+      - name: Vérifier que le verrou est à jour
+        run: uv lock --check
+
+      - name: Installer les dépendances verrouillées
+        run: uv sync --frozen --extra dev
+
+      - name: Vérifier la cohérence des fichiers requirements
+        run: |
+          uv export --frozen --no-dev --no-emit-project --no-hashes --output-file requirements.txt
+          uv export --frozen --extra dev --no-emit-project --no-hashes --output-file requirements-dev.txt
+          git diff --exit-code -- requirements.txt requirements-dev.txt
+
+      - name: Lancer le test d'intégration historique
+        run: uv run python test_pipeline.py
+
+      - name: Lancer la suite pytest avec la couverture
+        run: >-
+          uv run python -m pytest
+          --cov=src
+          --cov-branch
+          --cov-report=term-missing
+          --cov-fail-under=85
+
+      - name: Vérifier le style
+        run: uv run ruff check .
+
+      - name: Vérifier les types
+        run: uv run mypy
+
+      - name: Vérifier la syntaxe Python
+        run: uv run python -m compileall -q main.py app_gui.py corriger_avoir.py restaurer_sauvegarde.py src tests test_pipeline.py
+
+  visuel:
+    name: Revue visuelle (macOS)
+    runs-on: macos-14
+    timeout-minutes: 20
+
+    env:
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: "utf-8"
+      PLAYWRIGHT_CHANNEL: "chromium"
+
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+
+      - name: Installer Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Installer uv (version figée)
+        run: python -m pip install "uv==0.13.13"
+
+      - name: Installer les dépendances verrouillées
+        run: uv sync --frozen --extra dev
+
+      - name: Installer Chromium
+        run: uv run playwright install chromium
+
+      - name: Capturer les écrans et contrôler l'accessibilité
+        run: uv run python -m pytest tests_visuels -q
+
+      - name: Conserver les captures et les rapports axe
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: revue-visuelle-${{ github.run_id }}
+          path: artifacts/revue_visuelle/
+          if-no-files-found: warn

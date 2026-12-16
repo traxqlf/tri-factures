@@ -1,0 +1,853 @@
+"""Tests des mails avec un PDF non retenu (stockage, Gmail, Outlook).
+
+Aucun réseau : IMAP et Microsoft Graph sont simulés. Les boîtes restent en
+lecture seule et aucun mail n'est marqué comme lu.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import stat
+import urllib.parse
+from email.message import EmailMessage
+from pathlib import Path
+
+import pytest
+
+from src import gmail_fetcher, mails_ignores
+from src import outlook_fetcher as of
+
+
+# ---------------------------------------------------------------------------
+# Stockage local
+# ---------------------------------------------------------------------------
+def test_mails_ignores_stockage_public_plafond_et_atomicite(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    chemin = tmp_path / "data" / "gmail_mails_ignores.json"
+    entree = {
+        "cle": mails_ignores.cle_mail("gmail", "<a@example.com>"),
+        "fournisseur": "gmail",
+        "message_id": "<a@example.com>",
+        "uid": "7",
+        "boite": "Gmail",
+        "objet": "Votre commande",
+        "expediteur": "Boutique <boutique@example.com>",
+        "date": "2026-11-06",
+        "pieces": ["recu.pdf"],
+        "raison": "Mail déjà lu",
+    }
+    ajoutee = mails_ignores.ajouter(chemin, entree)
+    assert ajoutee is not None
+    assert ajoutee["detecte"]
+    if os.name != "nt":
+        assert stat.S_IMODE(chemin.stat().st_mode) == 0o600
+    assert entree["cle"] == mails_ignores.cle_mail("gmail", "<a@example.com>")
+    assert entree["cle"] != mails_ignores.cle_mail("outlook", "<a@example.com>")
+
+    publiques = mails_ignores.lister_public(chemin)
+    assert len(publiques) == 1
+    assert set(publiques[0]) == set(mails_ignores.CHAMPS_PUBLICS)
+    assert publiques[0]["pieces"] == ["recu.pdf"]
+    assert "message_id" not in publiques[0]
+    assert "uid" not in publiques[0]
+    assert "detecte" not in publiques[0]
+
+    # Un second passage remplace l'entree au lieu de la dupliquer.
+    mails_ignores.ajouter(chemin, {**entree, "objet": "Objet corrigé"})
+    assert len(mails_ignores.lister(chemin)) == 1
+    assert mails_ignores.trouver(chemin, entree["cle"])["objet"] == "Objet corrigé"
+
+    assert mails_ignores.ajouter(chemin, {"cle": "incomplet"}) is None
+    assert mails_ignores.trouver(chemin, "inconnue") is None
+
+    # Plafond : seuls les 100 mails les plus recents restent.
+    for index in range(120):
+        mois = index // 28 + 1
+        jour = index % 28 + 1
+        mails_ignores.ajouter(
+            chemin,
+            {
+                "cle": f"mail-{index:03d}",
+                "fournisseur": "gmail",
+                "message_id": f"<{index}@example.com>",
+                "boite": "Gmail",
+                "date": f"2026-{mois:02d}-{jour:02d}",
+                "pieces": ["recu.pdf"],
+                "raison": "Test",
+            },
+        )
+    restantes = mails_ignores.lister(chemin)
+    assert len(restantes) == mails_ignores.MAX_ENTREES
+    assert restantes[0]["date"] == "2026-11-06"
+    assert restantes[1]["date"] == "2026-05-08"
+    assert all(item["cle"] != "mail-000" for item in restantes)
+
+    assert mails_ignores.retirer(chemin, "mail-119") is True
+    assert mails_ignores.retirer(chemin, "mail-119") is False
+    assert len(mails_ignores.lister(chemin)) == 99
+
+    # Ecriture impossible : la fonction ne leve pas et garde l'ancien fichier.
+    with monkeypatch.context() as contexte:
+        contexte.setattr(
+            mails_ignores.os,
+            "replace",
+            lambda *_a, **_k: (_ for _ in ()).throw(OSError("disque")),
+        )
+        assert mails_ignores.ajouter(chemin, {**entree, "cle": "nouveau"}) is None
+        assert mails_ignores.retirer(chemin, str(restantes[0]["cle"])) is False
+    assert mails_ignores.trouver(chemin, "nouveau") is None
+    assert mails_ignores.trouver(chemin, str(restantes[0]["cle"])) is not None
+    chemin.write_text("{invalide", encoding="utf-8")
+    assert mails_ignores.lister(chemin) == []
+
+
+# ---------------------------------------------------------------------------
+# Gmail / Orange : faux serveur IMAP
+# ---------------------------------------------------------------------------
+def _message_mail(
+    sujet: str = "Votre commande",
+    *,
+    message_id: str | None = "<ignore@example.com>",
+    date: str = "Thu, 05 Nov 2026 10:00:00 +0100",
+    expediteur: str = "Boutique <boutique@example.com>",
+    corps: str = "Bonjour",
+    pieces: list[tuple[str, bytes]] | None = None,
+) -> bytes:
+    message = EmailMessage()
+    message["Subject"] = sujet
+    message["From"] = expediteur
+    message["To"] = "moi@example.com"
+    message["Date"] = date
+    if message_id is not None:
+        message["Message-ID"] = message_id
+    message.set_content(corps)
+    if pieces is None:
+        pieces = [("recu.pdf", b"%PDF-1.7 recu")]
+    for nom, contenu in pieces:
+        message.add_attachment(
+            contenu, maintype="application", subtype="pdf", filename=nom
+        )
+    return message.as_bytes()
+
+
+class ImapFactice:
+    """Serveur IMAP en mémoire qui note toutes les commandes reçues."""
+
+    def __init__(self, hote: str, port: int, **kwargs: object) -> None:
+        self.hote = hote
+        self.port = port
+        self.kwargs = kwargs
+        self.commandes: list[tuple[object, ...]] = []
+        self.recherches: list[str] = []
+        self.select_appele: list[tuple[str, bool]] = []
+        self.fetch_appeles: list[tuple[bytes, str]] = []
+        self.messages: dict[bytes, bytes] = {}
+        self.entetes: dict[bytes, bytes] = {}
+        self.par_message_id: dict[str, list[bytes]] = {}
+        self.non_lus: bytes = b""
+        self.lus: bytes = b""
+
+    def login(self, adresse: str, mot_de_passe: str) -> tuple[str, list[bytes]]:
+        self.commandes.append(("login", adresse, mot_de_passe))
+        return "OK", [b"ok"]
+
+    def list(self) -> tuple[str, list[bytes]]:
+        self.commandes.append(("list",))
+        return "OK", [
+            b'(\\HasNoChildren) "/" "\\All"',
+            b'(\\HasNoChildren) "/" "INBOX"',
+        ]
+
+    def select(self, nom: str, readonly: bool = False) -> tuple[str, list[bytes]]:
+        self.commandes.append(("select", nom, readonly))
+        assert readonly is True
+        self.select_appele.append((nom, readonly))
+        return "OK", [b"1"]
+
+    def search(self, charset: str | None, *criteres: str) -> tuple[str, list[bytes]]:
+        self.commandes.append(("search", *criteres))
+        texte = " ".join(str(critere) for critere in criteres)
+        self.recherches.append(texte)
+        if "X-GM-RAW" in texte:
+            return "OK", [self.lus if "is:read" in texte else self.non_lus]
+        if "HEADER" in texte:
+            valeur = str(criteres[-1]).strip('"')
+            for message_id, uids in self.par_message_id.items():
+                if valeur in (message_id, message_id.strip("<>")):
+                    return "OK", [b" ".join(uids)]
+            return "OK", [b""]
+        if "SEEN" in criteres:
+            return "OK", [self.lus]
+        return "OK", [self.non_lus]
+
+    def fetch(self, uid: bytes, specification: str) -> tuple[str, list[object]]:
+        self.commandes.append(("fetch", uid, specification))
+        self.fetch_appeles.append((uid, specification))
+        if "HEADER.FIELDS" in specification:
+            return "OK", [(b"", self.entetes.get(uid, b""))]
+        return "OK", [(b"", self.messages.get(uid, b""))]
+
+    def close(self) -> None:
+        self.commandes.append(("close",))
+
+    def logout(self) -> None:
+        self.commandes.append(("logout",))
+
+
+def _configurer_gmail(
+    monkeypatch: pytest.MonkeyPatch, adresse: str, client: ImapFactice
+) -> None:
+    monkeypatch.setattr(gmail_fetcher, "est_configure", lambda: True)
+    monkeypatch.setattr(
+        gmail_fetcher, "get_gmail_identifiants", lambda: (adresse, "secret")
+    )
+    monkeypatch.setattr(gmail_fetcher.imaplib, "IMAP4_SSL", lambda *_a, **_k: client)
+    monkeypatch.setattr(gmail_fetcher.ssl, "create_default_context", lambda: object())
+
+
+def _commandes_ecriture(client: ImapFactice) -> list[tuple[object, ...]]:
+    return [
+        commande
+        for commande in client.commandes
+        if str(commande[0]).lower() in {"store", "copy", "expunge", "append", "delete"}
+    ]
+
+
+def test_gmail_liste_un_mail_lu_avec_pdf_sans_le_marquer_lu(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = ImapFactice("imap.gmail.com", 993)
+    client.messages[b"7"] = _message_mail("Votre commande 4821")
+    client.entetes[b"7"] = b"Message-ID: <ignore@example.com>\r\n"
+    client.lus = b"7"
+    _configurer_gmail(monkeypatch, "moi@gmail.com", client)
+
+    destination = tmp_path / "entree"
+    assert gmail_fetcher.recuperer_factures(destination, limite=10) == []
+    assert list(destination.glob("*.pdf")) == []
+
+    mails = gmail_fetcher.lister_mails_ignores()
+    assert len(mails) == 1
+    mail = mails[0]
+    assert mail["boite"] == "Gmail"
+    assert mail["fournisseur"] == "gmail"
+    assert mail["objet"] == "Votre commande 4821"
+    assert "Boutique" in mail["expediteur"]
+    assert mail["date"] == "2026-11-05"
+    assert mail["pieces"] == ["recu.pdf"]
+    assert "déjà lu" in mail["raison"]
+    assert "message_id" not in mail
+    assert "uid" not in mail
+
+    vus = json.loads(Path(gmail_fetcher.FICHIER_VUS).read_text(encoding="utf-8"))
+    assert "<ignore@example.com>" in vus
+    assert any("is:read has:attachment filename:pdf" in r for r in client.recherches)
+    assert client.select_appele and all(readonly for _, readonly in client.select_appele)
+    assert _commandes_ecriture(client) == []
+
+    # Un second passage ne remet pas le même mail dans la liste.
+    assert gmail_fetcher.recuperer_factures(destination, limite=10) == []
+    assert len(gmail_fetcher.lister_mails_ignores()) == 1
+
+
+def test_gmail_scan_echec_ecriture_ne_marque_pas_le_mail_comme_vu(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = ImapFactice("imap.gmail.com", 993)
+    client.messages[b"7"] = _message_mail("Votre commande")
+    client.entetes[b"7"] = b"Message-ID: <ignore@example.com>\r\n"
+    client.lus = b"7"
+    _configurer_gmail(monkeypatch, "moi@gmail.com", client)
+    monkeypatch.setattr(gmail_fetcher.mails_ignores, "ajouter", lambda *_a, **_k: None)
+
+    assert gmail_fetcher.recuperer_factures(tmp_path / "entree", limite=10) == []
+    assert gmail_fetcher.lister_mails_ignores() == []
+    chemin_vus = Path(gmail_fetcher.FICHIER_VUS)
+    vus = json.loads(chemin_vus.read_text(encoding="utf-8")) if chemin_vus.exists() else []
+    assert "<ignore@example.com>" not in vus
+
+
+def test_gmail_orange_utilise_seen_et_ignore_les_mails_sans_pdf(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = ImapFactice("imap.orange.fr", 993)
+    client.messages[b"7"] = _message_mail("Votre commande", message_id="<lu@orange.fr>")
+    client.messages[b"8"] = _message_mail(
+        "Newsletter", message_id="<sans-pdf@orange.fr>", pieces=[]
+    )
+    client.entetes[b"7"] = b"Message-ID: <lu@orange.fr>\r\n"
+    client.entetes[b"8"] = b"Message-ID: <sans-pdf@orange.fr>\r\n"
+    client.lus = b"7 8"
+    _configurer_gmail(monkeypatch, "moi@orange.fr", client)
+
+    assert gmail_fetcher.recuperer_factures(tmp_path / "entree", limite=10) == []
+    mails = gmail_fetcher.lister_mails_ignores()
+    assert len(mails) == 1
+    assert mails[0]["boite"] == "Orange"
+    assert mails[0]["pieces"] == ["recu.pdf"]
+    assert any("SEEN" in r for r in client.recherches)
+    assert _commandes_ecriture(client) == []
+
+
+def _entree_gmail(
+    identifiant: str = "<ignore@example.com>", uid: str = "7", pieces: list[str] | None = None
+) -> dict[str, object]:
+    return {
+        "cle": mails_ignores.cle_mail("gmail", identifiant),
+        "fournisseur": "gmail",
+        "message_id": identifiant,
+        "uid": uid,
+        "boite": "Gmail",
+        "objet": "Votre commande",
+        "expediteur": "Boutique <boutique@example.com>",
+        "date": "2026-11-05",
+        "pieces": pieces or ["recu.pdf", "annexe.pdf"],
+        "raison": "Mail déjà lu",
+    }
+
+
+def test_gmail_recuperation_manuelle_lecture_seule_et_sans_ecrasement(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = ImapFactice("imap.gmail.com", 993)
+    client.messages[b"7"] = _message_mail(
+        pieces=[
+            ("recu.pdf", b"%PDF-1.7 recu"),
+            ("annexe.pdf", b"%PDF-1.7 annexe"),
+        ]
+    )
+    client.entetes[b"7"] = b"Message-ID: <ignore@example.com>\r\n"
+    client.par_message_id["<ignore@example.com>"] = [b"7"]
+    _configurer_gmail(monkeypatch, "moi@gmail.com", client)
+
+    destination = tmp_path / "entree"
+    destination.mkdir(parents=True, exist_ok=True)
+    ancien = destination / "recu.pdf"
+    ancien.write_bytes(b"ancien fichier")
+    entree = _entree_gmail()
+    mails_ignores.ajouter(gmail_fetcher.chemin_mails_ignores(), entree)
+
+    fichiers = gmail_fetcher.recuperer_mail_ignore(str(entree["cle"]), destination)
+
+    assert {f.name for f in fichiers} == {"recu__1.pdf", "annexe.pdf"}
+    assert (destination / "recu__1.pdf").read_bytes() == b"%PDF-1.7 recu"
+    assert (destination / "annexe.pdf").read_bytes() == b"%PDF-1.7 annexe"
+    assert ancien.read_bytes() == b"ancien fichier"
+    assert gmail_fetcher.lister_mails_ignores() == []
+    vus = json.loads(Path(gmail_fetcher.FICHIER_VUS).read_text(encoding="utf-8"))
+    assert "<ignore@example.com>" in vus
+    assert client.select_appele and all(readonly for _, readonly in client.select_appele)
+    assert _commandes_ecriture(client) == []
+    assert any(
+        "HEADER" in str(commande) and "Message-ID" in str(commande)
+        for commande in client.commandes
+    )
+    assert all(
+        "BODY.PEEK" in specification or "RFC822" in specification
+        for _uid, specification in client.fetch_appeles
+    )
+
+
+def test_gmail_recuperation_manuelle_erreurs(monkeypatch: pytest.MonkeyPatch) -> None:
+    with pytest.raises(gmail_fetcher.ErreurGmail, match="plus dans la liste"):
+        gmail_fetcher.recuperer_mail_ignore("inconnue")
+
+    entree = _entree_gmail()
+    mails_ignores.ajouter(gmail_fetcher.chemin_mails_ignores(), entree)
+    monkeypatch.setattr(gmail_fetcher, "est_configure", lambda: False)
+    with pytest.raises(gmail_fetcher.ErreurGmail, match="Aucune boîte"):
+        gmail_fetcher.recuperer_mail_ignore(str(entree["cle"]))
+    assert len(gmail_fetcher.lister_mails_ignores()) == 1
+
+    client = ImapFactice("imap.gmail.com", 993)
+    _configurer_gmail(monkeypatch, "moi@gmail.com", client)
+    with pytest.raises(gmail_fetcher.ErreurGmail, match="introuvable"):
+        gmail_fetcher.recuperer_mail_ignore(str(entree["cle"]))
+    assert len(gmail_fetcher.lister_mails_ignores()) == 1
+
+    client.messages[b"7"] = _message_mail(pieces=[])
+    client.entetes[b"7"] = b"Message-ID: <ignore@example.com>\r\n"
+    client.par_message_id["<ignore@example.com>"] = [b"7"]
+    with pytest.raises(gmail_fetcher.ErreurGmail, match="plus de PDF"):
+        gmail_fetcher.recuperer_mail_ignore(str(entree["cle"]))
+    assert len(gmail_fetcher.lister_mails_ignores()) == 1
+
+
+def test_gmail_recuperation_signale_echec_mise_a_jour_liste(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = ImapFactice("imap.gmail.com", 993)
+    client.messages[b"7"] = _message_mail()
+    client.entetes[b"7"] = b"Message-ID: <ignore@example.com>\r\n"
+    client.par_message_id["<ignore@example.com>"] = [b"7"]
+    _configurer_gmail(monkeypatch, "moi@gmail.com", client)
+    entree = _entree_gmail(pieces=["recu.pdf"])
+    mails_ignores.ajouter(gmail_fetcher.chemin_mails_ignores(), entree)
+    monkeypatch.setattr(
+        gmail_fetcher.mails_ignores, "retirer", lambda *_a, **_k: False
+    )
+    destination = tmp_path / "entree"
+
+    with pytest.raises(gmail_fetcher.ErreurGmail, match="n'a pas pu être mise à jour"):
+        gmail_fetcher.recuperer_mail_ignore(str(entree["cle"]), destination)
+
+    assert (destination / "recu.pdf").read_bytes().startswith(b"%PDF")
+    assert len(gmail_fetcher.lister_mails_ignores()) == 1
+
+
+def test_gmail_recuperation_par_uid_si_message_id_inconnu(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = ImapFactice("imap.gmail.com", 993)
+    client.messages[b"8"] = _message_mail(
+        "Sans identifiant", message_id="<autre@example.com>"
+    )
+    _configurer_gmail(monkeypatch, "moi@gmail.com", client)
+    entree = _entree_gmail(identifiant="uid:b'8'", uid="8", pieces=["recu.pdf"])
+    mails_ignores.ajouter(gmail_fetcher.chemin_mails_ignores(), entree)
+
+    fichiers = gmail_fetcher.recuperer_mail_ignore(
+        str(entree["cle"]), tmp_path / "entree"
+    )
+
+    assert [f.name for f in fichiers] == ["recu.pdf"]
+    assert gmail_fetcher.lister_mails_ignores() == []
+    assert "uid:b'8'" in json.loads(
+        Path(gmail_fetcher.FICHIER_VUS).read_text(encoding="utf-8")
+    )
+    assert _commandes_ecriture(client) == []
+
+
+# ---------------------------------------------------------------------------
+# Outlook / Microsoft Graph
+# ---------------------------------------------------------------------------
+@pytest.fixture
+def outlook_isole(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    monkeypatch.setattr(of, "OUTLOOK_JETON", tmp_path / "outlook_token.json")
+    monkeypatch.setattr(of, "FICHIER_DOSSIERS", tmp_path / "outlook_dossiers.json")
+    monkeypatch.setattr(of, "FICHIER_VUS", tmp_path / "outlook_vus.json")
+    monkeypatch.setattr(of, "CONFIG_DIR", tmp_path)
+    return tmp_path
+
+
+def _configurer_outlook(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(of, "est_configure", lambda: True)
+    monkeypatch.setattr(of, "est_connecte", lambda: True)
+    monkeypatch.setattr(of, "jeton_valide", lambda: "jeton")
+
+
+def _entree_outlook(
+    identifiant: str = "m1", pieces: list[str] | None = None
+) -> dict[str, object]:
+    return {
+        "cle": mails_ignores.cle_mail("outlook", identifiant),
+        "fournisseur": "outlook",
+        "message_id": identifiant,
+        "boite": "Outlook",
+        "objet": "Votre commande",
+        "expediteur": "Boutique <boutique@example.com>",
+        "date": "2026-11-06",
+        "pieces": pieces or ["recu.pdf", "annexe.pdf"],
+        "raison": "Objet ou texte sans mot-clé facture",
+    }
+
+
+def test_outlook_liste_les_mails_sans_mot_cle_avec_pdf(
+    outlook_isole: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    destination = outlook_isole / "entree"
+    _configurer_outlook(monkeypatch)
+    monkeypatch.setattr(of, "_dossiers_a_examiner", lambda _j: [{"id": "inbox", "nom": "Boîte"}])
+    monkeypatch.setattr(
+        of,
+        "_messages_a_examiner",
+        lambda *_a, **_k: [
+            {
+                "id": "m1",
+                "subject": "Votre commande",
+                "bodyPreview": "Merci",
+                "receivedDateTime": "2026-11-06T09:30:00Z",
+                "from": {
+                    "emailAddress": {
+                        "name": "Boutique",
+                        "address": "boutique@example.com",
+                    }
+                },
+            },
+            {
+                "id": "m2",
+                "subject": "Bonjour",
+                "bodyPreview": "",
+                "receivedDateTime": "2026-11-05T08:00:00Z",
+                "from": {"emailAddress": {"address": "sanspdf@example.com"}},
+            },
+            {
+                "id": "m3",
+                "subject": "Facture 120,00 €",
+                "bodyPreview": "",
+                "receivedDateTime": "2026-11-04T07:00:00Z",
+                "from": {"emailAddress": {"name": "Fournisseur", "address": "f@example.com"}},
+            },
+        ],
+    )
+    pieces = {
+        "m1": [
+            {"id": "a1", "name": "recu.pdf", "contentType": "application/pdf", "size": 20},
+            {"id": "a2", "name": "note.txt", "contentType": "text/plain", "size": 5},
+        ],
+        "m2": [{"id": "a3", "name": "note.txt", "contentType": "text/plain", "size": 5}],
+        "m3": [{"id": "a4", "name": "facture.pdf", "contentType": "application/pdf", "size": 20}],
+    }
+    telecharges: list[str] = []
+    monkeypatch.setattr(of, "_pieces_jointes", lambda _j, mid: pieces[mid])
+    monkeypatch.setattr(
+        of,
+        "_telecharger",
+        lambda url, _j: (telecharges.append(url), b"%PDF-1.7 contenu")[1],
+    )
+
+    fichiers = of.recuperer_factures(destination, limite=10)
+
+    assert [f.name for f in fichiers] == ["facture.pdf"]
+    assert len(telecharges) == 1
+    assert "m1" not in telecharges[0]
+    mails = of.lister_mails_ignores()
+    assert len(mails) == 1
+    mail = mails[0]
+    assert mail["boite"] == "Outlook"
+    assert mail["fournisseur"] == "outlook"
+    assert mail["objet"] == "Votre commande"
+    assert "Boutique" in mail["expediteur"]
+    assert mail["date"] == "2026-11-06"
+    assert mail["pieces"] == ["recu.pdf"]
+    assert "mot-clé" in mail["raison"]
+    assert "message_id" not in mail
+    vus = json.loads(of.FICHIER_VUS.read_text(encoding="utf-8"))
+    assert {"m1", "m2", "m3"} <= set(vus)
+
+
+def test_outlook_scan_echec_ecriture_ne_marque_pas_le_mail_comme_vu(
+    outlook_isole: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _configurer_outlook(monkeypatch)
+    monkeypatch.setattr(of, "_dossiers_a_examiner", lambda _j: [{"id": "inbox", "nom": "Boîte"}])
+    monkeypatch.setattr(
+        of,
+        "_messages_a_examiner",
+        lambda *_a, **_k: [{"id": "m1", "subject": "Votre commande"}],
+    )
+    monkeypatch.setattr(
+        of,
+        "_pieces_jointes",
+        lambda _j, _m: [
+            {"id": "a1", "name": "recu.pdf", "contentType": "application/pdf", "size": 20}
+        ],
+    )
+    monkeypatch.setattr(of.mails_ignores, "ajouter", lambda *_a, **_k: None)
+
+    assert of.recuperer_factures(outlook_isole / "entree", limite=10) == []
+    assert of.lister_mails_ignores() == []
+    vus = json.loads(of.FICHIER_VUS.read_text(encoding="utf-8"))
+    assert "m1" not in vus
+
+
+def test_outlook_ignore_sans_pdf_ou_trop_gros_sans_telecharger(
+    outlook_isole: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    destination = outlook_isole / "entree"
+    _configurer_outlook(monkeypatch)
+    monkeypatch.setattr(of, "_dossiers_a_examiner", lambda _j: [{"id": "inbox", "nom": "Boîte"}])
+    monkeypatch.setattr(
+        of,
+        "_messages_a_examiner",
+        lambda *_a, **_k: [
+            {"id": "m1", "subject": "Sans PDF"},
+            {"id": "m2", "subject": "PDF trop gros"},
+        ],
+    )
+    monkeypatch.setattr(
+        of,
+        "_pieces_jointes",
+        lambda _j, mid: (
+            [{"id": "a1", "name": "note.txt", "contentType": "text/plain", "size": 5}]
+            if mid == "m1"
+            else [
+                {
+                    "id": "a2",
+                    "name": "enorme.pdf",
+                    "contentType": "application/pdf",
+                    "size": 10**9,
+                }
+            ]
+        ),
+    )
+    monkeypatch.setattr(
+        of,
+        "_telecharger",
+        lambda *_a, **_k: (_ for _ in ()).throw(AssertionError("ne doit pas télécharger")),
+    )
+
+    assert of.recuperer_factures(destination, limite=10) == []
+    assert of.lister_mails_ignores() == []
+    vus = json.loads(of.FICHIER_VUS.read_text(encoding="utf-8"))
+    assert {"m1", "m2"} <= set(vus)
+
+
+def test_outlook_reprend_les_anciens_mails_ignores_une_seule_fois(
+    outlook_isole: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _configurer_outlook(monkeypatch)
+    of.FICHIER_VUS.write_text(json.dumps(["m1", "m2"]), encoding="utf-8")
+    monkeypatch.setattr(of, "_dossiers_a_examiner", lambda _j: [{"id": "inbox", "nom": "Boîte"}])
+    monkeypatch.setattr(of, "_messages_a_examiner", lambda *_a, **_k: [])
+    appels_pieces: list[str] = []
+    messages_anciens = [
+        {
+            "id": "m1",
+            "subject": "Votre commande",
+            "bodyPreview": "Merci",
+            "receivedDateTime": "2026-10-01T09:00:00Z",
+            "from": {"emailAddress": {"name": "Boutique", "address": "b@example.com"}},
+        },
+        {
+            "id": "m2",
+            "subject": "Facture 120,00 €",
+            "bodyPreview": "",
+            "receivedDateTime": "2026-09-01T09:00:00Z",
+        },
+    ]
+
+    def requete_json(url: str, **_kwargs: object) -> dict[str, object]:
+        if "/mailFolders/" in url:
+            return {"value": messages_anciens}
+        if "/messages/m1/attachments" in url:
+            appels_pieces.append("m1")
+            return {
+                "value": [
+                    {
+                        "id": "a1",
+                        "name": "recu.pdf",
+                        "contentType": "application/pdf",
+                        "size": 20,
+                    }
+                ]
+            }
+        if "/messages/m2/attachments" in url:
+            appels_pieces.append("m2")
+            raise AssertionError("un mail avec mot-clé ne doit pas être relu")
+        raise AssertionError(f"URL inattendue : {url}")
+
+    monkeypatch.setattr(of, "_requete_json", requete_json)
+
+    assert of.recuperer_factures(outlook_isole / "entree", limite=10) == []
+    mails = of.lister_mails_ignores()
+    assert [mail["objet"] for mail in mails] == ["Votre commande"]
+    assert mails[0]["pieces"] == ["recu.pdf"]
+    assert appels_pieces == ["m1"]
+    vus = json.loads(of.FICHIER_VUS.read_text(encoding="utf-8"))
+    assert of.MARQUEUR_IGNORES in vus
+
+    # La reprise n'est faite qu'une fois : le marqueur est mémorisé.
+    assert of.recuperer_factures(outlook_isole / "entree", limite=10) == []
+    assert appels_pieces == ["m1"]
+    assert len(of.lister_mails_ignores()) == 1
+
+
+def test_outlook_incident_pieces_jointes_ne_perd_pas_le_mail(
+    outlook_isole: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _configurer_outlook(monkeypatch)
+    monkeypatch.setattr(of, "_dossiers_a_examiner", lambda _j: [{"id": "inbox", "nom": "Boîte"}])
+    monkeypatch.setattr(
+        of,
+        "_messages_a_examiner",
+        lambda *_a, **_k: [{"id": "m1", "subject": "Votre commande"}],
+    )
+    monkeypatch.setattr(
+        of,
+        "_pieces_jointes",
+        lambda *_a, **_k: (_ for _ in ()).throw(RuntimeError("coupure")),
+    )
+
+    assert of.recuperer_factures(outlook_isole / "entree", limite=10) == []
+    assert of.lister_mails_ignores() == []
+    vus = json.loads(of.FICHIER_VUS.read_text(encoding="utf-8"))
+    assert "m1" not in vus
+
+
+def test_outlook_recuperation_manuelle_get_seulement_et_sans_ecrasement(
+    outlook_isole: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _configurer_outlook(monkeypatch)
+    entree = _entree_outlook()
+    mails_ignores.ajouter(of.chemin_mails_ignores(), entree)
+    appels_http: list[tuple[str, str]] = []
+    telechargements: list[str] = []
+    pieces = [
+        {"id": "a1", "name": "recu.pdf", "contentType": "application/pdf", "size": 20},
+        {"id": "a2", "name": "annexe.pdf", "contentType": "application/pdf", "size": 20},
+        {"id": "a3", "name": "archive.zip", "contentType": "application/zip", "size": 20},
+    ]
+
+    def requete_json(
+        url: str,
+        *,
+        methode: str = "GET",
+        donnees: dict[str, str] | None = None,
+        jeton: str = "",
+        delai: float = of.DELAI_RESEAU,
+    ) -> dict[str, object]:
+        appels_http.append((methode, url))
+        return {"value": pieces}
+
+    def telecharger(url: str, jeton: str) -> bytes:
+        assert jeton == "jeton"
+        telechargements.append(url)
+        if "$value" in url and "/a3/" in url:
+            raise AssertionError("le ZIP ne doit pas être téléchargé")
+        return b"%PDF-1.7 " + url.rsplit("/", 2)[-2].encode("ascii")
+
+    monkeypatch.setattr(of, "_requete_json", requete_json)
+    monkeypatch.setattr(of, "_telecharger", telecharger)
+    destination = outlook_isole / "entree"
+    destination.mkdir(parents=True, exist_ok=True)
+    (destination / "recu.pdf").write_bytes(b"ancien")
+
+    fichiers = of.recuperer_mail_ignore(str(entree["cle"]), destination)
+
+    assert {f.name for f in fichiers} == {"recu__1.pdf", "annexe.pdf"}
+    assert (destination / "recu.pdf").read_bytes() == b"ancien"
+    assert (destination / "recu__1.pdf").read_bytes().startswith(b"%PDF-1.7 a1")
+    assert (destination / "annexe.pdf").read_bytes().startswith(b"%PDF-1.7 a2")
+    assert len(telechargements) == 2
+    assert appels_http and all(methode == "GET" for methode, _url in appels_http)
+    assert "/attachments" in appels_http[0][1]
+    assert "from" not in appels_http[0][1]  # select des pièces jointes uniquement
+    assert of.lister_mails_ignores() == []
+    vus = json.loads(of.FICHIER_VUS.read_text(encoding="utf-8"))
+    assert "m1" in vus
+
+
+def test_outlook_recuperation_manuelle_erreurs_et_atomicite(
+    outlook_isole: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with pytest.raises(RuntimeError, match="plus dans la liste"):
+        of.recuperer_mail_ignore("inconnue")
+
+    entree = _entree_outlook()
+    mails_ignores.ajouter(of.chemin_mails_ignores(), entree)
+    monkeypatch.setattr(of, "est_configure", lambda: False)
+    with pytest.raises(of.OutlookNonConfigure):
+        of.recuperer_mail_ignore(str(entree["cle"]))
+    monkeypatch.setattr(of, "est_configure", lambda: True)
+    monkeypatch.setattr(of, "est_connecte", lambda: False)
+    with pytest.raises(RuntimeError, match="connectée"):
+        of.recuperer_mail_ignore(str(entree["cle"]))
+    assert len(of.lister_mails_ignores()) == 1
+
+    _configurer_outlook(monkeypatch)
+    monkeypatch.setattr(
+        of,
+        "_pieces_jointes",
+        lambda *_a, **_k: (_ for _ in ()).throw(RuntimeError("coupure")),
+    )
+    with pytest.raises(RuntimeError, match="n'a pas pu être récupéré"):
+        of.recuperer_mail_ignore(str(entree["cle"]))
+    assert len(of.lister_mails_ignores()) == 1
+
+    destination = outlook_isole / "entree"
+    piece_valide = {
+        "id": "a1",
+        "name": "recu.pdf",
+        "contentType": "application/pdf",
+        "size": 20,
+    }
+    piece_enorme = {
+        "id": "a2",
+        "name": "enorme.pdf",
+        "contentType": "application/pdf",
+        "size": 10**9,
+    }
+
+    # Un PDF trop gros seul : rien d'utilisable, aucun fichier, l'entrée reste.
+    monkeypatch.setattr(of, "_pieces_jointes", lambda _j, _m: [piece_enorme])
+    monkeypatch.setattr(
+        of,
+        "_telecharger",
+        lambda *_a, **_k: (_ for _ in ()).throw(AssertionError("ne doit pas télécharger")),
+    )
+    with pytest.raises(RuntimeError, match="plus de PDF"):
+        of.recuperer_mail_ignore(str(entree["cle"]), destination)
+    assert list(destination.glob("*.pdf")) == []
+    assert len(of.lister_mails_ignores()) == 1
+
+    # Un PDF invalide seul : ignoré, rien d'utilisable, l'entrée reste.
+    monkeypatch.setattr(of, "_pieces_jointes", lambda _j, _m: [piece_valide])
+    monkeypatch.setattr(of, "_telecharger", lambda _url, _j: b"pas un pdf")
+    with pytest.raises(RuntimeError, match="plus de PDF"):
+        of.recuperer_mail_ignore(str(entree["cle"]), destination)
+    assert list(destination.glob("*.pdf")) == []
+    assert len(of.lister_mails_ignores()) == 1
+
+    monkeypatch.setattr(of, "_pieces_jointes", lambda _j, _m: [])
+    with pytest.raises(RuntimeError, match="plus de PDF"):
+        of.recuperer_mail_ignore(str(entree["cle"]), destination)
+    assert len(of.lister_mails_ignores()) == 1
+
+    # Un PDF valide + un PDF trop gros : le valide est récupéré, le gros ignoré.
+    monkeypatch.setattr(
+        of, "_pieces_jointes", lambda _j, _m: [piece_valide, piece_enorme]
+    )
+    telechargements: list[str] = []
+    monkeypatch.setattr(
+        of,
+        "_telecharger",
+        lambda url, _j: (telechargements.append(url), b"%PDF-1.7 ok")[1],
+    )
+    fichiers = of.recuperer_mail_ignore(str(entree["cle"]), destination)
+    assert [f.name for f in fichiers] == ["recu.pdf"]
+    assert len(telechargements) == 1
+    assert of.lister_mails_ignores() == []
+
+
+def test_outlook_recuperation_signale_echec_mise_a_jour_liste(
+    outlook_isole: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _configurer_outlook(monkeypatch)
+    monkeypatch.setattr(
+        of,
+        "_pieces_jointes",
+        lambda _j, _m: [
+            {"id": "a1", "name": "recu.pdf", "contentType": "application/pdf", "size": 20}
+        ],
+    )
+    monkeypatch.setattr(of, "_telecharger", lambda _url, _j: b"%PDF-1.7 ok")
+    entree = _entree_outlook(pieces=["recu.pdf"])
+    mails_ignores.ajouter(of.chemin_mails_ignores(), entree)
+    monkeypatch.setattr(of.mails_ignores, "retirer", lambda *_a, **_k: False)
+    destination = outlook_isole / "entree"
+
+    with pytest.raises(RuntimeError, match="n'a pas pu être mise à jour"):
+        of.recuperer_mail_ignore(str(entree["cle"]), destination)
+
+    assert (destination / "recu.pdf").read_bytes().startswith(b"%PDF")
+    assert len(of.lister_mails_ignores()) == 1
+
+
+def test_outlook_messages_a_examiner_demande_lexpediteur(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    urls: list[str] = []
+
+    def requete_json(url: str, **_kwargs: object) -> dict[str, object]:
+        urls.append(url)
+        return {"value": []}
+
+    monkeypatch.setattr(of, "_requete_json", requete_json)
+    of._messages_a_examiner("jeton", 5, "inbox")
+
+    assert len(urls) == 1
+    requete = urllib.parse.parse_qs(urllib.parse.urlparse(urls[0]).query)
+    assert "from" in requete["$select"][0].split(",")

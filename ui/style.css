@@ -1,0 +1,2983 @@
+/* ------------------------------------------------------------------
+   Tri Automatique des Factures — feuille de style
+   Objectif : lisible, lumineux, sans jargon, pensé pour un usage
+   quotidien par une personne non technicienne.
+   ------------------------------------------------------------------ */
+
+:root {
+  /* Les controles natifs (calendrier, listes, barres) restent clairs meme si
+     Windows est en mode sombre : l'application n'a qu'un theme clair. */
+  color-scheme: light;
+  --fond: #f4f6fa;
+  --carte: #ffffff;
+  --bordure: #e4e8f0;
+  --bordure-forte: #cbd4e1;
+  --texte: #171d29;
+  --texte-doux: #5c6879;
+  --bleu: #1b57c8;
+  --bleu-fonce: #14429b;
+  --vert: #1c7a45;
+  --vert-fond: #eef8f1;
+  --gris: #4b5563;
+  --gris-fond: #f1f3f6;
+  --orange: #a2500b;
+  --orange-fond: #fdf4e7;
+  /* Rouge des messages d'alerte : le même rouge que les actions dangereuses. */
+  --rouge: #b42318;
+  /* Lumière : une ombre proche pour le trait, une large pour le relief. */
+  --ombre: 0 1px 1px rgba(16, 24, 40, 0.03), 0 4px 12px rgba(16, 24, 40, 0.04),
+    0 16px 40px rgba(16, 24, 40, 0.06);
+  --ombre-bouton: 0 1px 2px rgba(16, 24, 40, 0.07), 0 2px 6px rgba(16, 24, 40, 0.05);
+  --rayon: 16px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+::selection {
+  background: rgba(27, 87, 200, 0.18);
+}
+
+body {
+  /* Halo lumineux en haut de page, a peine perceptible. */
+  background:
+    radial-gradient(1100px 520px at 8% -12%, #eaf1ff 0%, rgba(234, 241, 255, 0) 62%),
+    radial-gradient(900px 460px at 96% -6%, #eef4ff 0%, rgba(238, 244, 255, 0) 58%),
+    var(--fond);
+  color: var(--texte);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI",
+    Roboto, Helvetica, Arial, "Noto Sans", sans-serif;
+  font-size: 17px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------------------------------------------------------------- en-tête */
+.entete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  /* Meme marge que les cartes : le titre et les boutons s'alignent sur la colonne. */
+  padding: 16px max(24px, calc((100% - 1040px) / 2 + 24px));
+  /* Fond opaque : le texte reste lisible et le contraste est mesurable. */
+  background: #ffffff;
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: 1px solid rgba(23, 29, 41, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 8px 24px rgba(16, 24, 40, 0.05);
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+
+/* Le titre reste sur une seule ligne : il ne doit jamais se couper en deux. */
+.entete h1 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.actions-entete {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+/* ------------------------------------- mes boîtes de messagerie (menu) */
+.modale-boites {
+  width: min(640px, 100%);
+}
+
+.section-boite {
+  border-top: 1px solid var(--bordure);
+  padding-top: 14px;
+  margin-top: 14px;
+}
+
+/* Etiquettes au-dessus des champs, jamais collées. */
+.section-boite .libelle-champ {
+  display: block;
+  margin: 10px 0 6px;
+}
+
+.section-boite .ligne-libelle {
+  margin: 10px 0 6px;
+}
+
+.section-boite .ligne-libelle .libelle-champ {
+  margin: 0;
+}
+
+.section-boite .actions-modale {
+  margin-top: 14px;
+}
+
+/* Deux actions côte à côte (connecter / déconnecter) : même largeur, même hauteur.
+   Sans cela, le bouton principal prenait toute la ligne et laissait un vide. */
+.actions-modale-double .bouton {
+  flex: 1 1 220px;
+  width: auto;
+  min-height: 52px;
+}
+
+.section-boite .detail-outlook {
+  margin: 0 0 8px;
+  overflow-wrap: anywhere;
+}
+
+.entete-boite {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.titre-section-boite {
+  font-size: 17px;
+  min-width: 84px;
+}
+
+.etat-boite {
+  font-size: 13px;
+  color: var(--texte-doux);
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.entete-boite.est-connectee .etat-boite {
+  color: var(--vert);
+}
+
+.curseur {
+  position: relative;
+  width: 42px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--bordure-forte);
+  border-radius: 999px;
+  background: linear-gradient(180deg, #e3e7ed 0%, #d7dce4 100%);
+  box-shadow: inset 0 1px 2px rgba(16, 24, 40, 0.1);
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+  flex: none;
+}
+
+.curseur .bille {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.22), 0 2px 5px rgba(16, 24, 40, 0.12);
+  transition: transform 0.18s ease;
+}
+
+.curseur[aria-checked="true"] {
+  background: linear-gradient(180deg, #27945a 0%, #1c7a45 100%);
+  border-color: #1a7040;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+
+.curseur[aria-checked="true"] .bille {
+  transform: translateX(18px);
+}
+
+.curseur:focus-visible {
+  outline: 3px solid var(--bleu);
+  outline-offset: 2px;
+}
+
+.code-boite {
+  margin: 0;
+  font-size: 13px;
+  color: var(--bleu-fonce);
+  font-weight: 600;
+}
+
+.code-boite[hidden] {
+  display: none;
+}
+
+/* ---------------------------------------------------------------- contenu */
+.contenu {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 26px 24px 60px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.carte {
+  /* Fond uni : indispensable pour un contraste contrôlable. */
+  background: #ffffff;
+  border: 1px solid rgba(23, 29, 41, 0.07);
+  border-radius: var(--rayon);
+  box-shadow: var(--ombre);
+  padding: 24px 26px;
+}
+
+.entete-etape {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.numero-etape {
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  /* Fond uni : le contraste du chiffre reste vérifiable. */
+  background: #1b57c8;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 4px 10px rgba(27, 87, 200, 0.28);
+  color: #fff;
+  font-size: 20px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.entete-etape h2 {
+  margin: 2px 0 2px;
+  font-size: 20px;
+  font-weight: 650;
+}
+
+.sous-titre {
+  margin: 0;
+  color: var(--texte-doux);
+  font-size: 16px;
+}
+
+/* ---------------------------------------------------------------- boutons */
+.bouton[hidden] {
+  display: none;
+}
+
+.bouton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 20px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  font-family: inherit;
+  font-size: 17px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease,
+    transform 0.06s ease;
+}
+
+.bouton:active {
+  transform: translateY(1px);
+}
+
+.bouton:focus-visible,
+.bouton-icone:focus-visible,
+.zone-depot:focus-visible,
+input:focus-visible {
+  outline: 3px solid rgba(27, 87, 200, 0.38);
+  outline-offset: 2px;
+}
+
+.bouton-principal {
+  width: 100%;
+  background: #1b57c8;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 6px 16px rgba(27, 87, 200, 0.28);
+  color: #fff;
+  font-size: 19px;
+  letter-spacing: 0.02em;
+  min-height: 58px;
+}
+
+.bouton-principal:hover:not(:disabled) {
+  background: #1e5ccf;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 8px 20px rgba(27, 87, 200, 0.32);
+}
+
+.bouton-principal:disabled {
+  background: #c8ced8;
+  color: #f4f6f9;
+  cursor: not-allowed;
+}
+
+.bouton-secondaire {
+  background: #ffffff;
+  border-color: rgba(23, 29, 41, 0.14);
+  box-shadow: var(--ombre-bouton);
+  color: var(--texte);
+}
+
+.bouton-secondaire:hover {
+  background: #f4f7fc;
+  border-color: rgba(27, 87, 200, 0.55);
+}
+
+.bouton-clair {
+  /* Fond uni : le contraste reste calculable par les outils d'accessibilité. */
+  background: #eef2f9;
+  border-color: rgba(23, 29, 41, 0.06);
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+  color: var(--bleu-fonce);
+}
+
+.bouton-clair:hover {
+  background: #e2e9f5;
+}
+
+.bouton-icone {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 12px;
+  border: 1px solid rgba(23, 29, 41, 0.1);
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.06);
+  font-size: 19px;
+  cursor: pointer;
+  line-height: 0;
+  transition: background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.bouton-icone:hover {
+  background: #f0f5ff;
+  border-color: rgba(27, 87, 200, 0.5);
+}
+
+.bouton-icone svg {
+  display: block;
+  flex: none;
+}
+
+.bouton-alerte {
+  margin-top: 12px;
+  background: #fffaf3;
+  border-color: #e6b478;
+  box-shadow: 0 1px 2px rgba(162, 80, 11, 0.05);
+  color: var(--orange);
+}
+
+.bouton-alerte:hover {
+  background: #fbe7d0;
+  border-color: #d9a160;
+}
+
+.bouton-reessayer {
+  margin-top: 8px;
+  width: 100%;
+}
+
+.bouton-large {
+  flex: 1 1 0;
+}
+
+.icone {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  font-size: 18px;
+  line-height: 1;
+}
+
+/* ---------------------------------------------------------------- étape 1 */
+.liste-chemins {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--bordure);
+}
+
+.ligne-chemin {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--bordure);
+}
+
+.texte-chemin {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.libelle-chemin {
+  color: var(--texte-doux);
+  font-size: 16px;
+}
+
+.valeur-chemin {
+  font-size: 18px;
+  font-weight: 650;
+  word-break: break-word;
+}
+
+.chemin-complet {
+  color: var(--texte-doux);
+  font-size: 14px;
+  word-break: break-all;
+}
+
+.actions-chemin {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 0 auto;
+}
+
+/* ---------------------------------------------------------------- étape 2 */
+.zone-depot {
+  border: 2px dashed var(--bordure-forte);
+  border-radius: var(--rayon);
+  background: #fcfdff;
+  box-shadow: inset 0 1px 2px rgba(16, 24, 40, 0.02);
+  padding: 30px 22px;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+}
+
+.zone-depot:hover,
+.zone-depot.survol {
+  border-color: var(--bleu);
+  background: #f5f8ff;
+  box-shadow: inset 0 1px 2px rgba(16, 24, 40, 0.02), 0 6px 18px rgba(27, 87, 200, 0.08);
+}
+
+.icone-depot {
+  font-size: 34px;
+  display: block;
+  margin-bottom: 6px;
+}
+
+.titre-depot {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 650;
+}
+
+.detail-depot {
+  margin: 4px 0 0;
+  color: var(--texte-doux);
+  font-size: 15px;
+}
+
+.barre-etape-deux {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin: 18px 0;
+  flex-wrap: wrap;
+}
+
+/* Recherche des factures dans les boîtes mail connectées. */
+.bloc-recherche {
+  margin: 0 0 18px;
+}
+
+/* Limite de date de la recherche (mois + année, jamais avant cette date). */
+.bloc-plancher {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 12px 0 0;
+  padding: 12px 14px;
+  border: 1px solid rgba(23, 29, 41, 0.08);
+  border-radius: 12px;
+  background: #fbfcfe;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+}
+
+.libelle-plancher {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.choix-plancher {
+  display: flex;
+  gap: 8px;
+}
+
+.choix-date {
+  font-family: inherit;
+  font-size: 16px;
+  padding: 8px 10px;
+  border: 1px solid var(--bordure);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--texte);
+  cursor: pointer;
+}
+
+.choix-date:focus-visible {
+  outline: 3px solid var(--bleu);
+  outline-offset: 1px;
+}
+
+/* Portail Agiris : ouvre le navigateur, aucun identifiant stocké. */
+.bloc-agiris {
+  margin: 0 0 18px;
+}
+
+.bloc-agiris .bouton {
+  width: 100%;
+}
+
+.bloc-agiris .detail-recherche {
+  margin-top: 8px;
+}
+
+/* Essai à blanc : rien n'est modifié pendant le tri. */
+.bloc-simulation {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 0 0 18px;
+  padding: 14px 16px;
+  border: 1px solid rgba(23, 29, 41, 0.08);
+  border-radius: 12px;
+  background: #fbfcfe;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 8px 20px rgba(16, 24, 40, 0.04);
+}
+
+.case-simulation {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  flex: 1 1 auto;
+  cursor: pointer;
+  min-width: 0;
+}
+
+.case-simulation input {
+  width: 22px;
+  height: 22px;
+  margin: 2px 0 0;
+  accent-color: var(--bleu);
+  flex: 0 0 auto;
+  cursor: pointer;
+}
+
+.texte-simulation {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.texte-simulation strong {
+  font-size: 17px;
+}
+
+.detail-simulation {
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--texte-doux);
+}
+
+.detail-recherche {
+  margin: 8px 0 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--texte-doux);
+}
+
+.bloc-recherche .bouton {
+  width: 100%;
+}
+
+.derniere-recherche {
+  margin: 8px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--bleu-fonce);
+}
+
+.derniere-recherche[hidden] {
+  display: none;
+}
+
+/* Tri automatique quotidien, sous le bouton « Lancer le tri ». */
+.bloc-auto {
+  margin-top: 16px;
+  padding: 16px 18px;
+  border: 1px solid rgba(23, 29, 41, 0.08);
+  border-radius: 12px;
+  background: #f9fbfd;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 8px 20px rgba(16, 24, 40, 0.04);
+}
+
+.ligne-auto {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.texte-auto {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.texte-auto strong {
+  font-size: 17px;
+  color: var(--texte);
+}
+
+.detail-auto {
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--texte-doux);
+}
+
+.heure-auto {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.libelle-heure {
+  font-size: 15px;
+  color: var(--texte-doux);
+}
+
+.champ-heure {
+  min-height: 40px;
+  padding: 0 8px;
+  font-family: inherit;
+  font-size: 16px;
+  color: var(--texte);
+  background: #ffffff;
+  border: 1px solid var(--bordure-forte);
+  border-radius: 8px;
+}
+
+.champ-heure:disabled {
+  opacity: 0.55;
+}
+
+.separateur-heure {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--texte);
+}
+
+.bloc-auto .derniere-recherche {
+  font-size: 14px;
+}
+
+/* Import d'un tableau existant et remise a zero, etape 1. */
+.bloc-donnees {
+  margin-top: 20px;
+}
+
+.bloc-reset {
+  margin-top: 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.detail-reset {
+  flex: 1 1 260px;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--texte-doux);
+}
+
+/* Sauvegardes, en bas de l'étape 3. */
+.bloc-sauvegarde {
+  margin-top: 20px;
+}
+
+.ligne-copie-sauvegarde {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(23, 29, 41, 0.08);
+}
+
+.ligne-cle-sauvegarde {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(23, 29, 41, 0.08);
+}
+
+.texte-cle-sauvegarde {
+  flex: 1 1 320px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--texte-doux);
+}
+
+.actions-sauvegarde {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* Meme hauteur pour les deux boutons : l'emoji du premier agrandissait la ligne. */
+.actions-sauvegarde .bouton {
+  min-height: 52px;
+}
+
+/* ------------------------------------------------ fenêtre « Mes factures » */
+/* Deux classes pour passer devant la largeur generique de « .modale »,
+   declaree plus bas dans cette feuille. */
+.modale.modale-factures {
+  width: min(920px, 100%);
+}
+
+.filtres-factures {
+  min-width: 0;
+  margin: 14px 0 0;
+  padding: 12px 14px 14px;
+  border: 1px solid var(--bordure);
+  border-radius: 12px;
+  background: #f8fafd;
+}
+
+.filtres-factures legend {
+  padding: 0 6px;
+  color: var(--texte-doux);
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.grille-filtres-factures {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px 12px;
+}
+
+.champ-filtre {
+  min-width: 0;
+}
+
+.champ-filtre-large {
+  grid-column: span 2;
+}
+
+.champ-filtre .libelle-champ {
+  display: block;
+  margin-bottom: 5px;
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.champ-filtre .champ-saisie {
+  width: 100%;
+  min-width: 0;
+}
+
+.aide-filtres-factures {
+  margin: 10px 0 0;
+  color: var(--texte-doux);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.actions-filtres-factures {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+
+.actions-filtres-factures .bouton {
+  margin-left: auto;
+}
+
+.note-filtres-factures {
+  flex: 1 1 240px;
+  margin: 0;
+  color: var(--rouge);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.note-filtres-factures[hidden],
+.note-export-factures[hidden] {
+  display: none;
+}
+
+.entete-resultats-factures {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+
+.entete-resultats-factures .derniere-recherche {
+  margin: 0;
+}
+
+#bouton-exporter-factures {
+  flex: 0 0 auto;
+}
+
+#bouton-exporter-factures:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.note-export-factures {
+  margin: 8px 0 0;
+  color: var(--texte-doux);
+  font-size: 14px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.modale.modale-validation {
+  width: min(880px, 100%);
+}
+
+.liste-factures.liste-validation {
+  max-height: none;
+  overflow: visible;
+  margin-top: 6px;
+  padding-bottom: 10px;
+  border-top: 1px solid var(--bordure);
+}
+
+.ligne-validation {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--bordure);
+}
+
+.ligne-validation .entete-validation {
+  align-items: center;
+}
+
+.ligne-validation .actions-validation {
+  margin-top: 8px;
+}
+
+.ligne-validation .bouton-ouvrir-facture {
+  width: auto;
+  min-height: 38px;
+  padding: 6px 14px;
+  font-size: 15px;
+  letter-spacing: normal;
+}
+
+.ligne-validation:last-child {
+  border-bottom: none;
+}
+
+.entete-validation {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.texte-validation {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.texte-validation strong {
+  font-size: 17px;
+}
+
+.texte-validation span {
+  color: var(--texte-doux);
+  font-size: 15px;
+}
+
+.motifs-validation {
+  margin: 8px 0 10px;
+  padding-left: 22px;
+  color: #7a4300;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.actions-validation {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.liste-factures.liste-factures-modale {
+  max-height: min(56vh, 540px);
+  margin-top: 6px;
+  padding-bottom: 10px;
+  border-top: 1px solid var(--bordure);
+}
+
+/* La liste peut defiler : la note de bas de fenetre marque nettement la fin. */
+.modale-factures .note-liste:last-child {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--bordure);
+}
+
+/* --------------------------------------- fenêtre « mails PDF non retenus » */
+.modale.modale-mails-ignores {
+  width: min(760px, 100%);
+}
+
+.bouton-mails-ignores {
+  margin-top: 10px;
+}
+
+.liste-mails-ignores[hidden] {
+  display: none;
+}
+
+.ligne-mail-ignore {
+  display: grid;
+  gap: 5px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--bordure);
+}
+
+.ligne-mail-ignore:last-child {
+  border-bottom: none;
+}
+
+.entete-mail-ignore {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  color: var(--texte-doux);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.etiquette-mail-boite {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #eaf1ff;
+  color: #17408f;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.expediteur-mail-ignore {
+  color: var(--texte);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.objet-mail-ignore {
+  font-size: 17px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.detail-mail-ignore {
+  color: var(--texte-doux);
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.actions-mail-ignore {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.actions-mail-ignore .bouton {
+  min-height: 42px;
+  white-space: nowrap;
+}
+
+.note-mails-ignores {
+  margin: 12px 0 0;
+  color: var(--bleu-fonce);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.note-mails-ignores.est-erreur {
+  color: var(--rouge);
+}
+
+.note-mails-ignores[hidden] {
+  display: none;
+}
+
+.modale-mails-ignores .note-liste:last-child {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--bordure);
+}
+
+/* Les trois actions prennent toute la largeur sous la ligne de la facture :
+   elles ne peuvent donc jamais etre comprimees ni coupees. */
+.actions-facture {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+
+.bouton-ouvrir-facture {
+  white-space: nowrap;
+  font-size: 15px;
+  padding: 8px 14px;
+  min-height: 42px;
+}
+
+.bouton-annuler-facture {
+  color: #9a3412;
+}
+
+.bouton-annuler-facture:hover {
+  background: #fdeee8;
+}
+
+/* Fenêtres « Corriger » et « Annuler » une facture. */
+.champs-cote {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px 18px;
+}
+
+.champ-cote {
+  min-width: 0;
+}
+
+/* Deux libelles cote a cote : un corps plus discret evite qu'ils se lisent
+   comme une seule phrase. */
+.champ-cote .libelle-champ {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.note-correction {
+  margin: 6px 0 0;
+  min-height: 22px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #b45309;
+}
+
+.note-paiement {
+  margin: 8px 0 0;
+  color: var(--texte-doux);
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+#bloc-paiement .champs-cote {
+  margin-top: 14px;
+}
+
+#bloc-date-paiement {
+  margin-top: 12px;
+}
+
+#bloc-date-paiement .libelle-champ {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 15px;
+}
+
+/* Fenêtre de restauration : la copie de reprise reste toujours à part. */
+.modale-restauration {
+  width: min(620px, 100%);
+}
+
+#choix-sauvegarde {
+  margin-bottom: 8px;
+}
+
+.detail-choix-sauvegarde {
+  display: none;
+}
+
+#bouton-choisir-sauvegarde {
+  margin-bottom: 4px;
+}
+
+#resume-sauvegarde {
+  min-height: 24px;
+  margin: 8px 0 14px;
+  overflow-wrap: anywhere;
+}
+
+#resume-sauvegarde.est-valide {
+  color: var(--vert);
+  font-weight: 600;
+}
+
+#resume-sauvegarde.est-invalide {
+  color: var(--rouge);
+  font-weight: 600;
+}
+
+.bandeau-reprise {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border: 1px solid #c3d5f5;
+  border-radius: 12px;
+  background: #f3f7ff;
+  color: var(--bleu-fonce);
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.case-confirmation {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border: 1px solid rgba(23, 29, 41, 0.08);
+  border-radius: 12px;
+  background: #fbfcfe;
+  cursor: pointer;
+}
+
+.case-confirmation input {
+  width: 22px;
+  height: 22px;
+  margin: 1px 0 0;
+  accent-color: var(--bleu);
+  flex: 0 0 auto;
+  cursor: pointer;
+}
+
+.case-confirmation span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.detail-confirmation {
+  color: var(--texte-doux);
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.resultat-restauration {
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border: 1px solid #b8dfc6;
+  border-radius: 12px;
+  background: var(--vert-fond);
+  color: #185c35;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.resultat-restauration[hidden] {
+  display: none;
+}
+
+.resultat-restauration p {
+  margin: 0 0 10px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.resultat-restauration .bouton {
+  width: auto;
+}
+
+/* Le bouton principal de la fenetre de correction reste a sa taille
+   naturelle, pour tenir a cote de « Ne rien changer ». */
+#bouton-enregistrer-correction {
+  width: auto;
+}
+
+.bouton-danger {
+  background: var(--rouge);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 4px 12px rgba(180, 35, 24, 0.24);
+  color: #fff;
+}
+
+.bouton-danger:hover:not(:disabled) {
+  background: #911b12;
+}
+
+/* Le halo reste dans les tons du bouton, jamais bleu sur une action rouge. */
+.bouton-danger:focus-visible {
+  outline-color: #f0b3ad;
+}
+
+.bouton-danger:disabled {
+  background: #d8a19b;
+  cursor: not-allowed;
+}
+
+@media (max-width: 620px) {
+  .champs-cote {
+    grid-template-columns: 1fr;
+  }
+}
+
+.compteur {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--texte);
+  background: #f7f9fc;
+  border: 1px solid rgba(23, 29, 41, 0.08);
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+  padding: 10px 18px;
+}
+
+/* ---------------------------------------------------------------- étape 3 */
+.bandeau-simulation {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 20px;
+  padding: 14px 16px;
+  border: 1px solid #c3d5f5;
+  border-radius: 12px;
+  background: #f3f7ff;
+  box-shadow: 0 1px 2px rgba(27, 87, 200, 0.05), 0 8px 20px rgba(27, 87, 200, 0.08);
+  color: var(--bleu-fonce);
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.bandeau-simulation[hidden] {
+  display: none;
+}
+
+.bandeau-simulation strong {
+  font-size: 17px;
+}
+
+.bandeau-avertissements {
+  margin-bottom: 20px;
+  padding: 14px 16px;
+  border: 1px solid #efd1a6;
+  border-radius: 12px;
+  background: #fffcf6;
+  color: #7a4a00;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.bandeau-avertissements[hidden] {
+  display: none;
+}
+
+.bandeau-avertissements strong {
+  font-size: 17px;
+}
+
+.bandeau-avertissements ul {
+  margin: 8px 0 0;
+  padding-left: 20px;
+}
+
+.bandeau-avertissements li + li {
+  margin-top: 6px;
+}
+
+.bloc-progression {
+  margin-bottom: 20px;
+}
+
+.texte-progression {
+  margin: 0 0 8px;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--bleu-fonce);
+}
+
+.piste-progression {
+  height: 14px;
+  background: linear-gradient(180deg, #e2e7ee 0%, #eaeef4 100%);
+  border-radius: 999px;
+  box-shadow: inset 0 1px 2px rgba(16, 24, 40, 0.09);
+  overflow: hidden;
+}
+
+.remplissage-progression {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(180deg, #3d7cf0 0%, #1b57c8 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+
+.bouton-arreter {
+  margin-top: 12px;
+  width: 100%;
+  min-height: 44px;
+  font-size: 16px;
+}
+
+.bouton-arreter:disabled {
+  cursor: wait;
+  opacity: 0.72;
+}
+
+.cartes-resultat {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 14px;
+  margin-bottom: 22px;
+}
+
+.carte-resultat {
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon);
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6),
+    0 1px 2px rgba(16, 24, 40, 0.03), 0 10px 26px rgba(16, 24, 40, 0.05);
+}
+
+.resultat-vert {
+  background: #f4fbf7;
+  border-color: #c8e6d6;
+}
+
+.resultat-gris {
+  background: #f5f7fa;
+}
+
+.resultat-orange {
+  background: #fff9f0;
+  border-color: #efd1a6;
+}
+
+.resultat-bleu {
+  background: #f3f8ff;
+  border-color: #b9d2f2;
+}
+
+.bouton-valider-factures {
+  margin-top: 12px;
+  background: #ffffff;
+  border-color: #7aa7e8;
+  box-shadow: 0 1px 2px rgba(27, 87, 200, 0.06);
+  color: var(--bleu-fonce);
+}
+
+/* Les boutons des cartes de resultat gardent un texte compact, equilibre sur
+   deux lignes si besoin, pour limiter la hauteur des cartes. */
+.bouton-alerte,
+.bouton-reessayer,
+.bouton-valider-factures {
+  min-height: 44px;
+  padding: 4px 10px;
+  font-size: 15px;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.bouton-valider-factures:hover {
+  background: #e4efff;
+  border-color: #4f86d9;
+}
+
+.valeur-resultat {
+  font-size: 34px;
+  font-weight: 750;
+  line-height: 1.1;
+}
+
+.resultat-vert .valeur-resultat {
+  color: var(--vert);
+}
+
+.resultat-gris .valeur-resultat {
+  color: var(--gris);
+}
+
+.resultat-orange .valeur-resultat {
+  color: var(--orange);
+}
+
+.resultat-bleu .valeur-resultat {
+  color: var(--bleu);
+}
+
+.libelle-resultat {
+  flex: 1 1 auto;
+  font-size: 15px;
+  color: var(--texte-doux);
+}
+
+/* ------------------------------------------------- totaux du dernier tri */
+.bloc-totaux {
+  border: 1px solid rgba(23, 29, 41, 0.07);
+  border-radius: var(--rayon);
+  padding: 16px 18px;
+  margin-bottom: 22px;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.03), 0 8px 22px rgba(16, 24, 40, 0.04);
+}
+
+.bloc-totaux[hidden] {
+  display: none;
+}
+
+.titre-totaux {
+  margin: 0 0 12px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--texte-doux);
+}
+
+.totaux {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin: 0;
+}
+
+.total {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.total dt {
+  font-size: 15px;
+  color: var(--texte-doux);
+}
+
+.total dd {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.4px;
+}
+
+.total-fort dd {
+  color: #1f3864;
+}
+
+/* ------------------------------------------------- liste des factures */
+.bloc-factures,
+.bloc-mois {
+  border: 1px solid rgba(23, 29, 41, 0.07);
+  border-radius: var(--rayon);
+  padding: 16px 18px;
+  margin-bottom: 22px;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.03), 0 8px 22px rgba(16, 24, 40, 0.04);
+}
+
+.bloc-factures[hidden],
+.bloc-mois[hidden],
+.bloc-relances[hidden] {
+  display: none;
+}
+
+/* ------------------------------------------------- factures échues non payées */
+.bloc-echeances[hidden] {
+  display: none;
+}
+
+.bloc-echeances {
+  border: 1px solid #f0c2bb;
+  border-radius: var(--rayon);
+  padding: 16px 18px;
+  margin-bottom: 22px;
+  background: #fff7f5;
+  box-shadow: 0 1px 2px rgba(180, 35, 24, 0.04), 0 8px 22px rgba(180, 35, 24, 0.05);
+}
+
+.bloc-echeances h3 {
+  font-size: 18px;
+  margin: 0 0 8px;
+}
+
+.detail-echeances {
+  margin: 0 0 12px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--texte-doux);
+}
+
+.liste-echeances {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.ligne-echeance {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 10px 0;
+  border-top: 1px solid #efc8c1;
+}
+
+.ligne-echeance:first-child {
+  border-top: none;
+  padding-top: 0;
+}
+
+.texte-echeance {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.texte-echeance strong {
+  font-size: 17px;
+}
+
+.texte-echeance span {
+  font-size: 15px;
+  color: var(--texte-doux);
+}
+
+.actions-echeance {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* ------------------------------------------------- factures peut-être manquantes */
+.bloc-relances {
+  border: 1px solid #eccda1;
+  border-radius: var(--rayon);
+  padding: 16px 18px;
+  margin-bottom: 22px;
+  background: #fffaf3;
+  box-shadow: 0 1px 2px rgba(162, 80, 11, 0.04), 0 8px 22px rgba(162, 80, 11, 0.06);
+}
+
+.entete-relances {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.entete-relances h3 {
+  font-size: 18px;
+  margin: 0;
+}
+
+.detail-relances {
+  margin: 10px 0 12px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--texte-doux);
+}
+
+.liste-relances {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.ligne-relance {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 10px 0;
+  border-top: 1px solid #ecc998;
+}
+
+.ligne-relance:first-child {
+  border-top: none;
+  padding-top: 0;
+}
+
+.texte-relance {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.texte-relance strong {
+  font-size: 17px;
+}
+
+.texte-relance span {
+  font-size: 15px;
+  color: var(--texte-doux);
+}
+
+.actions-relance {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* ------------------------------------------------- factures qui se ressemblent */
+.bloc-ressemblances[hidden] {
+  display: none;
+}
+
+.bloc-ressemblances {
+  border: 1px solid #e5cf9a;
+  border-radius: var(--rayon);
+  padding: 16px 18px;
+  margin-bottom: 22px;
+  background: #fffbf2;
+  box-shadow: 0 1px 2px rgba(146, 104, 9, 0.04), 0 8px 22px rgba(146, 104, 9, 0.06);
+}
+
+.entete-ressemblances {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.entete-ressemblances h3 {
+  font-size: 18px;
+  margin: 0;
+}
+
+.detail-ressemblances {
+  margin: 10px 0 12px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--texte-doux);
+}
+
+.liste-ressemblances {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.ligne-ressemblance {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 10px 0;
+  border-top: 1px solid #e8d9ad;
+}
+
+.ligne-ressemblance:first-child {
+  border-top: none;
+  padding-top: 0;
+}
+
+.ligne-ressemblance-cliquable {
+  cursor: pointer;
+  border-radius: 8px;
+  padding-left: 8px;
+  padding-right: 8px;
+  margin-left: -8px;
+  margin-right: -8px;
+  transition: background 0.15s ease;
+}
+
+.ligne-ressemblance-cliquable:hover {
+  background: #fff3dd;
+}
+
+.ligne-ressemblance-cliquable:focus-visible {
+  outline: 2px solid var(--bleu);
+  outline-offset: 3px;
+}
+
+.texte-ressemblance {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.texte-ressemblance strong {
+  font-size: 17px;
+}
+
+.texte-ressemblance span {
+  font-size: 15px;
+  color: var(--texte-doux);
+}
+
+.actions-ressemblance {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.bouton-petit {
+  min-height: 38px;
+  padding: 0 14px;
+  font-size: 15px;
+}
+
+.bloc-factures h3,
+.bloc-mois h3 {
+  font-size: 18px;
+  margin: 0 0 12px;
+}
+
+/* Titre du tableau TVA et son bouton de tri, sur la meme ligne. */
+.entete-mois {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.entete-mois h3 {
+  margin: 0;
+}
+
+.liste-factures {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 340px;
+  overflow-y: auto;
+}
+
+.ligne-facture {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) minmax(0, 1fr) 130px;
+  gap: 12px;
+  align-items: baseline;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--bordure);
+  font-size: 17px;
+  transition: background 0.15s ease;
+}
+
+.ligne-facture:hover {
+  background: rgba(241, 246, 254, 0.6);
+}
+
+.ligne-facture:last-child {
+  border-bottom: none;
+}
+
+.date-facture {
+  color: var(--texte-doux);
+  font-size: 15px;
+}
+
+.nom-fournisseur {
+  font-weight: 700;
+}
+
+.numero-facture {
+  color: var(--texte-doux);
+  font-size: 15px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.etiquette-tva {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #fff4e5;
+  color: #8a3d00;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.etiquette-paiement {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.etat-a-payer {
+  background: #eaf1ff;
+  color: #17408f;
+}
+
+.etat-payee {
+  background: #e9f7ef;
+  color: #166534;
+}
+
+.etat-en-retard {
+  background: #fdecea;
+  color: #a61b12;
+}
+
+.detail-paiement-facture {
+  grid-column: 1 / -1;
+  color: var(--texte-doux);
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.montant-facture {
+  text-align: right;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.est-avoir .montant-facture {
+  color: #b45309;
+}
+
+.note-liste {
+  margin: 10px 0 0;
+  color: var(--texte-doux);
+  font-size: 15px;
+}
+
+.note-liste[hidden] {
+  display: none;
+}
+
+/* ------------------------------------------------------ TVA mois par mois */
+/* Cadre de securite : le tableau ne doit jamais elargir toute la page. */
+.table-mois-cadre {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.table-mois {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 17px;
+}
+
+.table-mois th,
+.table-mois td {
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--bordure);
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+.table-mois thead th {
+  background: rgba(244, 247, 251, 0.7);
+  color: var(--texte-doux);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.table-mois tbody tr {
+  transition: background 0.15s ease;
+}
+
+.table-mois tbody tr:hover {
+  background: #f1f6fe;
+}
+
+/* Lignes alternees : sur un tableau de plusieurs mois, l'oeil suit mieux la ligne. */
+.table-mois tbody tr:nth-child(even) {
+  background: #fafbfd;
+}
+
+/* Le total TTC est le chiffre qui compte : il ressort legerement. */
+.table-mois th:last-child,
+.table-mois td:last-child {
+  font-weight: 650;
+}
+
+/* En-tetes et valeurs commencent tous au meme bord gauche, sans rien
+   coller a la marge de droite. */
+.table-mois th[scope="row"] {
+  text-align: left;
+  font-weight: 600;
+}
+
+/* Fournisseurs du mois : texte a gauche, plus petit que les montants. */
+.table-mois th.col-fournisseurs,
+.table-mois td.cellule-fournisseurs {
+  text-align: left;
+  font-size: 15px;
+  font-variant-numeric: normal;
+}
+
+.table-mois td.cellule-fournisseurs {
+  color: var(--texte-doux);
+  max-width: 260px;
+}
+
+/* Nombre de factures du mois : gris et plus fin, pour le distinguer du mois. */
+.table-mois .compte-mois {
+  color: var(--texte-doux);
+  font-weight: 400;
+  font-size: 15px;
+  margin-left: 2px;
+}
+
+.table-mois tbody tr:last-child th,
+.table-mois tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.bloc-journal h3 {
+  font-size: 18px;
+  margin: 0 0 10px;
+}
+
+.journal {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 280px;
+  overflow-y: auto;
+  border: 1px solid rgba(23, 29, 41, 0.08);
+  border-radius: 12px;
+  background: #ffffff;
+  box-shadow: inset 0 1px 2px rgba(16, 24, 40, 0.03);
+}
+
+.journal li {
+  padding: 11px 14px;
+  border-bottom: 1px solid #eceff4;
+  font-size: 16px;
+}
+
+.journal li:last-child {
+  border-bottom: none;
+}
+
+.journal-vide {
+  color: var(--texte-doux);
+  font-style: italic;
+}
+
+.actions-finales {
+  display: flex;
+  gap: 14px;
+  margin-top: 22px;
+}
+
+/* ---------------------------------------------------------------- modale */
+/* Le fond ne defile plus quand une fenetre est ouverte. */
+html.sans-defilement,
+body.sans-defilement {
+  overflow: hidden;
+}
+
+.voile {
+  position: fixed;
+  inset: 0;
+  background: rgba(16, 24, 40, 0.34);
+  -webkit-backdrop-filter: blur(6px) saturate(120%);
+  backdrop-filter: blur(6px) saturate(120%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  z-index: 20;
+}
+
+/* Empilement explicite : les explications passent toujours au-dessus du menu
+   qui les a ouvertes, et les messages au-dessus de tout. */
+#voile-boites {
+  z-index: 30;
+}
+
+#voile-aide {
+  z-index: 40;
+}
+
+.voile[hidden] {
+  display: none;
+}
+
+.modale {
+  background: var(--carte);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 20px;
+  padding: 24px 26px 26px;
+  width: min(560px, 100%);
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.8) inset, 0 12px 28px rgba(16, 24, 40, 0.14),
+    0 44px 90px rgba(16, 24, 40, 0.3);
+}
+
+.modale:focus {
+  outline: none;
+}
+
+.entete-modale {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.entete-modale h2 {
+  margin: 0;
+  font-size: 21px;
+}
+
+.explication {
+  margin: 0 0 18px;
+  color: var(--texte-doux);
+  font-size: 16px;
+}
+
+.choix-fournisseur {
+  border: none;
+  margin: 0 0 18px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.choix-fournisseur legend {
+  font-weight: 650;
+  margin-bottom: 6px;
+  padding: 0;
+}
+
+.option-fournisseur {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid rgba(23, 29, 41, 0.09);
+  border-radius: 12px;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+  padding: 12px 14px;
+  cursor: pointer;
+  transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+}
+
+.option-fournisseur:hover {
+  border-color: rgba(27, 87, 200, 0.5);
+  background: #f7faff;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 6px 16px rgba(27, 87, 200, 0.07);
+}
+
+/* Le service choisi se detache legerement, sans coche supplementaire. */
+.option-fournisseur:has(input:checked) {
+  border-color: rgba(27, 87, 200, 0.55);
+  background: #f0f6ff;
+  box-shadow: 0 0 0 3px rgba(27, 87, 200, 0.12), 0 1px 2px rgba(16, 24, 40, 0.04);
+}
+
+.option-fournisseur input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--bleu);
+}
+
+.option-fournisseur span {
+  display: flex;
+  flex-direction: column;
+}
+
+.option-fournisseur small {
+  color: var(--texte-doux);
+  font-size: 14px;
+}
+
+.champ-cle {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-weight: 650;
+  margin-bottom: 6px;
+}
+
+.champ-cle input {
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1px solid rgba(23, 29, 41, 0.14);
+  border-radius: 12px;
+  background: #ffffff;
+  box-shadow: inset 0 1px 2px rgba(16, 24, 40, 0.04);
+  font-size: 17px;
+  font-family: inherit;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.champ-cle input:focus,
+.champ-cle input:focus-visible {
+  outline: none;
+  border-color: rgba(27, 87, 200, 0.6);
+  box-shadow: inset 0 1px 2px rgba(16, 24, 40, 0.04), 0 0 0 3px rgba(27, 87, 200, 0.16);
+}
+
+.aide-cle {
+  margin: 0 0 4px;
+  color: var(--texte-doux);
+  font-size: 15px;
+}
+
+.actions-modale {
+  margin-top: 18px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* ------------------------------------------------------- boutons « i » et aide */
+.ligne-libelle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.libelle-champ,
+.ligne-libelle .libelle-outlook {
+  font-weight: 650;
+  margin: 0;
+}
+
+.bouton-info {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid rgba(23, 29, 41, 0.12);
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.06);
+  color: var(--gris);
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+  font-weight: 700;
+  font-size: 15px;
+  line-height: 0;
+  cursor: pointer;
+  padding: 0;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.icone-aide {
+  display: block;
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.icone-fermer {
+  display: block;
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.bouton-info:hover,
+.bouton-info:focus-visible {
+  background: var(--bleu);
+  border-color: var(--bleu);
+  color: #fff;
+}
+
+.champ-saisie {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1px solid rgba(23, 29, 41, 0.14);
+  border-radius: 12px;
+  background: #ffffff;
+  box-shadow: inset 0 1px 2px rgba(16, 24, 40, 0.04);
+  font-size: 17px;
+  font-family: inherit;
+  margin-bottom: 6px;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.champ-saisie:focus,
+.champ-saisie:focus-visible {
+  outline: none;
+  border-color: rgba(27, 87, 200, 0.6);
+  box-shadow: inset 0 1px 2px rgba(16, 24, 40, 0.04), 0 0 0 3px rgba(27, 87, 200, 0.16);
+}
+
+/* Dans les fenetres, les champs respirent : 14 px avant le libelle suivant. */
+.modale .champ-saisie {
+  margin-bottom: 14px;
+}
+
+.modale-aide {
+  width: min(760px, 100%);
+}
+
+.corps-aide {
+  font-size: 17px;
+  line-height: 1.6;
+  color: var(--texte);
+}
+
+.corps-aide h3 {
+  margin: 22px 0 8px;
+  font-size: 18px;
+  color: var(--bleu);
+}
+
+.corps-aide p {
+  margin: 0 0 10px;
+}
+
+.corps-aide ul {
+  margin: 0 0 12px;
+  padding-left: 22px;
+}
+
+.corps-aide li {
+  margin-bottom: 8px;
+}
+
+.intro-aide {
+  background: #f7f9fc;
+  border: 1px solid rgba(23, 29, 41, 0.07);
+  border-radius: 12px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  padding: 12px 14px;
+}
+
+.astuce-aide {
+  background: #fffaf3;
+  border: 1px solid #eccda1;
+  border-left: 4px solid var(--orange);
+  border-radius: 10px;
+  box-shadow: 0 1px 2px rgba(162, 80, 11, 0.05);
+  padding: 10px 14px;
+  font-size: 16px;
+}
+
+.lien-externe {
+  color: var(--bleu);
+  text-decoration: underline;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.lien-externe:hover {
+  color: #14418f;
+}
+
+.bouton-aide {
+  display: inline-block;
+  padding: 12px 20px;
+  border-radius: 12px;
+  background: #1b57c8;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 6px 16px rgba(27, 87, 200, 0.24);
+  color: #fff !important;
+  text-decoration: none;
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.bouton-aide:hover {
+  background: #1e5ccf;
+  color: #fff !important;
+}
+
+/* -------------------------------------------------------------- boîte Outlook */
+.bloc-outlook {
+  border: 1px solid rgba(23, 29, 41, 0.07);
+  border-radius: var(--rayon);
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.03), 0 8px 20px rgba(16, 24, 40, 0.04);
+  padding: 16px 18px;
+  margin-bottom: 18px;
+}
+
+.bloc-outlook[hidden],
+.sous-bloc-outlook[hidden] {
+  display: none;
+}
+
+.entete-outlook {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.icone-outlook {
+  font-size: 22px;
+  line-height: 1.2;
+}
+
+.entete-outlook strong {
+  display: block;
+  font-size: 17px;
+}
+
+.detail-outlook {
+  margin: 4px 0 0;
+  color: var(--texte-doux);
+  font-size: 15px;
+}
+
+.sous-bloc-outlook {
+  margin-top: 14px;
+}
+
+.libelle-outlook {
+  display: block;
+  font-weight: 650;
+  font-size: 15px;
+  margin-bottom: 8px;
+}
+
+.ligne-outlook {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.champ-outlook {
+  flex: 1 1 320px;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1px solid rgba(23, 29, 41, 0.14);
+  border-radius: 12px;
+  background: #ffffff;
+  box-shadow: inset 0 1px 2px rgba(16, 24, 40, 0.04);
+  font-size: 17px;
+  font-family: inherit;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.champ-outlook:focus,
+.champ-outlook:focus-visible {
+  outline: none;
+  border-color: rgba(27, 87, 200, 0.6);
+  box-shadow: inset 0 1px 2px rgba(16, 24, 40, 0.04), 0 0 0 3px rgba(27, 87, 200, 0.16);
+}
+
+.explication-dossiers {
+  margin: 12px 0 6px;
+  font-size: 15px;
+  color: var(--texte-doux);
+}
+
+.liste-dossiers-outlook {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  max-height: 320px;
+  overflow-y: auto;
+  border: 1px solid rgba(23, 29, 41, 0.08);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.03);
+}
+
+.dossier-outlook + .dossier-outlook {
+  border-top: 1px solid var(--bordure);
+}
+
+.etiquette-dossier-outlook {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  cursor: pointer;
+  font-size: 16px;
+}
+
+.etiquette-dossier-outlook:hover {
+  background: #f2f6fd;
+}
+
+.etiquette-dossier-outlook input[type="checkbox"] {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 auto;
+  accent-color: var(--bleu);
+  cursor: pointer;
+}
+
+.nom-dossier-outlook {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.nombre-dossier-outlook {
+  color: var(--texte-doux);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.actions-choix-dossiers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.actions-choix-dossiers .bouton-principal {
+  flex: 2 1 220px;
+  width: auto;
+  min-height: 52px;
+  font-size: 17px;
+}
+
+.actions-choix-dossiers .bouton-clair {
+  flex: 1 1 120px;
+}
+
+.ligne-deconnecter-outlook {
+  margin-top: 18px;
+}
+
+.ligne-deconnecter-outlook[hidden] {
+  display: none;
+}
+
+.code-outlook {
+  margin: 0 0 12px;
+  font-size: 17px;
+}
+
+.code-outlook strong {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 6px 14px;
+  border-radius: 12px;
+  background: #f7f9fc;
+  border: 1px solid rgba(23, 29, 41, 0.08);
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+  font-size: 24px;
+  letter-spacing: 3px;
+}
+
+/* ---------------------------------------------------------------- messages */
+.message {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  background: #232b3c;
+  color: #fff;
+  padding: 14px 22px;
+  border-radius: 12px;
+  font-size: 16px;
+  text-align: center;
+  overflow-wrap: anywhere;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 10px 30px rgba(15, 22, 36, 0.3);
+  z-index: 60;
+  pointer-events: none;
+}
+
+.message[hidden] {
+  display: none;
+}
+
+/* ---------------------------------------------------------------- finitions */
+/* Listes longues : une barre de defilement fine, discrete, comme le reste.
+   La place de la barre est reservee : sur Windows, les colonnes ne sautent
+   plus quand elle apparait. */
+.liste-factures,
+.journal,
+.liste-dossiers-outlook,
+.modale {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(23, 29, 41, 0.22) transparent;
+  scrollbar-gutter: stable;
+}
+
+/* WebView2 ancien : meme barre fine, dessinee a la main. */
+.liste-factures::-webkit-scrollbar,
+.journal::-webkit-scrollbar,
+.liste-dossiers-outlook::-webkit-scrollbar,
+.modale::-webkit-scrollbar {
+  width: 10px;
+}
+
+.liste-factures::-webkit-scrollbar-track,
+.journal::-webkit-scrollbar-track,
+.liste-dossiers-outlook::-webkit-scrollbar-track,
+.modale::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.liste-factures::-webkit-scrollbar-thumb,
+.journal::-webkit-scrollbar-thumb,
+.liste-dossiers-outlook::-webkit-scrollbar-thumb,
+.modale::-webkit-scrollbar-thumb {
+  background: rgba(23, 29, 41, 0.22);
+  border-radius: 999px;
+}
+
+/* Si Windows desactive le flou (carte graphique modeste), l'en-tete et les
+   voiles deviennent opaques : le texte reste lisible, sans transparence floue. */
+@supports not (backdrop-filter: blur(1px)) {
+  .entete {
+    background: rgba(255, 255, 255, 0.97);
+  }
+
+  .voile {
+    background: rgba(16, 24, 40, 0.55);
+  }
+}
+
+/* Menus deroulants natifs : la fleche de Windows ne recouvre jamais le texte. */
+select.champ-saisie {
+  padding-right: 34px;
+}
+
+/* Le calendrier natif de Windows reste discret dans le champ de date. */
+input[type="date"].champ-saisie::-webkit-calendar-picker-indicator {
+  opacity: 0.6;
+  cursor: pointer;
+}
+
+/* ---------------------------------------------------------------- responsive */
+/* En-tete compact sur tablette et petit ecran : memes hauteurs et memes
+   largeurs de boutons de part et d'autre du seuil mobile. */
+@media (max-width: 960px) {
+  .entete h1 {
+    font-size: 20px;
+  }
+
+  .actions-entete {
+    justify-content: flex-start;
+    gap: 8px;
+  }
+
+  .entete .bouton {
+    min-height: 42px;
+    padding: 0 10px;
+    font-size: 15px;
+    gap: 6px;
+  }
+}
+
+@media (max-width: 860px) {
+  .entete {
+    position: static;
+  }
+
+  .cartes-resultat {
+    grid-template-columns: 1fr;
+  }
+
+  .totaux {
+    grid-template-columns: 1fr;
+  }
+
+  /* Listes de factures : date et montant en tete, puis le fournisseur
+     et son numero sur toute la largeur. */
+  .ligne-facture {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "date montant"
+      "nom nom"
+      "numero numero";
+    row-gap: 2px;
+  }
+
+  .ligne-facture .date-facture {
+    grid-area: date;
+  }
+
+  .ligne-facture .nom-fournisseur {
+    grid-area: nom;
+  }
+
+  .ligne-facture .numero-facture {
+    grid-area: numero;
+  }
+
+  .ligne-facture .montant-facture {
+    grid-area: montant;
+  }
+
+  .actions-facture {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+
+  .ligne-echeance {
+    align-items: flex-start;
+  }
+
+  /* Tableau TVA : sur une fenetre etroite, les montants et le mois restent
+     d'un seul bloc (« 125,83 € », « Novembre 2021 (2) »), seul le nom des
+     fournisseurs passe a la ligne. */
+  .table-mois {
+    font-size: 15px;
+  }
+
+  .table-mois th,
+  .table-mois td {
+    padding: 10px 6px;
+    white-space: nowrap;
+  }
+
+  .table-mois th.col-fournisseurs,
+  .table-mois td.cellule-fournisseurs {
+    white-space: normal;
+    font-size: 14px;
+  }
+
+  .ligne-chemin {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .actions-chemin {
+    justify-content: flex-end;
+  }
+
+  .actions-finales {
+    flex-direction: column;
+  }
+
+  .ligne-outlook {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+/* Fenetre vraiment etroite : la colonne des fournisseurs laisse la place
+   aux montants, qui doivent rester entiers. */
+@media (max-width: 760px) {
+  .table-mois th.col-fournisseurs,
+  .table-mois td.cellule-fournisseurs {
+    display: none;
+  }
+}
+
+/* Tableau TVA en fiches sur fenetre etroite : le mois, ses fournisseurs et
+   les trois montants restent tous visibles, sans colonne cachee. */
+@media (max-width: 560px) {
+  .table-mois,
+  .table-mois tbody {
+    display: block;
+  }
+
+  .table-mois thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .table-mois tbody tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px 10px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--bordure);
+  }
+
+  .table-mois tbody tr:nth-child(even) {
+    background: transparent;
+  }
+
+  .table-mois tbody tr:first-child {
+    padding-top: 8px;
+  }
+
+  .table-mois tbody tr:last-child {
+    padding-bottom: 2px;
+    border-bottom: none;
+  }
+
+  .table-mois th[scope="row"],
+  .table-mois td {
+    display: block;
+    padding: 0;
+    border-bottom: none;
+  }
+
+  .table-mois th[scope="row"] {
+    grid-column: 1 / -1;
+    font-size: 16px;
+    font-weight: 650;
+    white-space: normal;
+  }
+
+  .table-mois td.cellule-fournisseurs {
+    display: block;
+    grid-column: 1 / -1;
+    max-width: none;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+
+  .table-mois td:not(.cellule-fournisseurs)::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 2px;
+    font-size: 12px;
+    line-height: 1.3;
+    font-weight: 600;
+    color: var(--texte-doux);
+  }
+
+  .table-mois td:last-child {
+    font-weight: 700;
+  }
+}
+
+@media (max-width: 760px) {
+  .grille-filtres-factures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Petit ecran : marges plus sobres, en-tete plus compact et adresse de
+   messagerie sur sa propre ligne. */
+@media (max-width: 520px) {
+  .grille-filtres-factures {
+    grid-template-columns: 1fr;
+  }
+
+  .champ-filtre-large {
+    grid-column: auto;
+  }
+
+  .actions-filtres-factures .bouton {
+    width: 100%;
+  }
+
+  .entete-resultats-factures .bouton {
+    width: 100%;
+  }
+
+  .actions-mail-ignore {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .actions-mail-ignore .bouton {
+    width: 100%;
+    white-space: normal;
+  }
+  .entete {
+    padding: 12px 16px;
+    gap: 10px;
+  }
+
+  .contenu {
+    padding: 18px 16px 44px;
+    gap: 16px;
+  }
+
+  .carte {
+    padding: 20px 18px;
+  }
+
+  .entete-boite {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    row-gap: 4px;
+  }
+
+  .titre-section-boite {
+    flex: 1 1 0;
+    min-width: 0;
+    font-size: 16px;
+  }
+
+  .etat-boite {
+    order: 3;
+    flex: 1 1 100%;
+  }
+
+  /* Le curseur et son texte gardent toute la largeur utile ; l'heure et
+     l'aide passent a la ligne suivante. */
+  .curseur + .texte-auto {
+    flex: 1 1 calc(100% - 56px);
+  }
+
+  /* Le curseur s'aligne sur la premiere ligne du titre, pas au milieu du
+     texte quand celui-ci occupe plusieurs lignes. */
+  .ligne-auto .curseur {
+    align-self: flex-start;
+    margin-top: 2px;
+  }
+
+  .detail-reset {
+    flex: 1 1 0;
+  }
+
+  .actions-sauvegarde {
+    gap: 8px;
+  }
+
+  .actions-sauvegarde .bouton,
+  .ligne-cle-sauvegarde .bouton {
+    padding: 0 10px;
+    font-size: 16px;
+  }
+
+  .ligne-cle-sauvegarde .bouton {
+    gap: 6px;
+  }
+
+  /* Les « i » restent en tete de bloc, a droite, au lieu de tomber seuls
+     sous les controles quand la fenetre est tres etroite. */
+  .ligne-titre-sauvegarde,
+  .ligne-donnees,
+  .bloc-plancher {
+    position: relative;
+  }
+
+  :is(.ligne-titre-sauvegarde, .ligne-donnees) .texte-auto,
+  .bloc-plancher .libelle-plancher {
+    padding-right: 36px;
+  }
+
+  :is(.ligne-titre-sauvegarde, .ligne-donnees) .actions-sauvegarde .bouton-info {
+    position: absolute;
+    top: 0;
+    right: 0;
+  }
+
+  .bloc-plancher .bouton-info {
+    position: absolute;
+    top: 10px;
+    right: 12px;
+  }
+
+  #choix-sauvegarde {
+    margin-bottom: 4px;
+    padding-left: 12px;
+    padding-right: 26px;
+    font-size: 15px;
+    text-overflow: ellipsis;
+  }
+
+  .detail-choix-sauvegarde {
+    display: block;
+    margin: 0 0 10px;
+    color: var(--texte-doux);
+    font-size: 14px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+
+  .detail-choix-sauvegarde:empty {
+    display: none;
+  }
+
+  /* Les factures échues restent toutes lisibles, sans bouton coupé par un
+     défilement interne sur un écran étroit. */
+  .liste-echeances {
+    max-height: none;
+    overflow-y: visible;
+  }
+}
+
+/* Tres petit ecran : le tableau TVA passe sur deux colonnes, avec le total
+   TTC sur sa propre ligne pour que les montants restent entiers. */
+@media (max-width: 380px) {
+  .table-mois tbody tr {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .table-mois td:last-child {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 2px;
+    padding-top: 6px;
+    border-top: 1px dashed var(--bordure);
+  }
+
+  .table-mois td:last-child::before {
+    margin-bottom: 0;
+  }
+}

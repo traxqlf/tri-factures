@@ -1,0 +1,1455 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Tri Automatique des Factures</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="entete">
+      <h1>Tri Automatique des Factures</h1>
+
+      <div class="actions-entete">
+        <button type="button" class="bouton bouton-clair" id="bouton-factures">
+          <span class="icone" aria-hidden="true">🔎</span>
+          Mes factures
+        </button>
+        <button
+          type="button"
+          class="bouton bouton-clair"
+          id="bouton-boites"
+          aria-haspopup="dialog"
+          aria-expanded="false"
+        >
+          <span class="icone" aria-hidden="true">📮</span>
+          <span id="libelle-boites">Mes boîtes</span>
+        </button>
+        <button type="button" class="bouton bouton-clair" id="bouton-reglages-ia">
+          <span class="icone" aria-hidden="true">⚙️</span>
+          Réglages IA
+        </button>
+      </div>
+    </header>
+
+    <main class="contenu">
+      <!-- ETAPE 1 ------------------------------------------------------- -->
+      <section class="carte" aria-labelledby="titre-etape-1">
+        <div class="entete-etape">
+          <span class="numero-etape" aria-hidden="true">1</span>
+          <div>
+            <h2 id="titre-etape-1">Vos dossiers et fichiers Excel</h2>
+            <p class="sous-titre">Ces choix sont mémorisés automatiquement.</p>
+          </div>
+        </div>
+
+        <ul class="liste-chemins" id="liste-chemins">
+          <li class="ligne-chemin" data-cle="dossier_entree">
+            <div class="texte-chemin">
+              <span class="libelle-chemin">Dossier d'arrivée (factures à trier)</span>
+              <strong class="valeur-chemin" data-nom>—</strong>
+              <span class="chemin-complet" data-chemin>—</span>
+            </div>
+            <div class="actions-chemin">
+              <button type="button" class="bouton bouton-secondaire" data-modifier="dossier_entree">
+                Modifier…
+              </button>
+              <button type="button" class="bouton-icone" data-ouvrir="dossier_entree" title="Ouvrir le dossier" aria-label="Ouvrir le dossier">
+                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+                  <path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h5l2 2h8A1.5 1.5 0 0 1 21 8.5v9A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+                </svg>
+              </button>
+            </div>
+          </li>
+
+          <li class="ligne-chemin" data-cle="dossier_archives">
+            <div class="texte-chemin">
+              <span class="libelle-chemin">Dossier de rangement (classé par fournisseur)</span>
+              <strong class="valeur-chemin" data-nom>—</strong>
+              <span class="chemin-complet" data-chemin>—</span>
+            </div>
+            <div class="actions-chemin">
+              <button type="button" class="bouton bouton-secondaire" data-modifier="dossier_archives">
+                Modifier…
+              </button>
+              <button type="button" class="bouton-icone" data-ouvrir="dossier_archives" title="Ouvrir le dossier" aria-label="Ouvrir le dossier">
+                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+                  <path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h5l2 2h8A1.5 1.5 0 0 1 21 8.5v9A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+                </svg>
+              </button>
+            </div>
+          </li>
+
+          <li class="ligne-chemin" data-cle="fichier_suivi_excel">
+            <div class="texte-chemin">
+              <span class="libelle-chemin">Tableau Excel : Suivi général des factures</span>
+              <strong class="valeur-chemin" data-nom>—</strong>
+              <span class="chemin-complet" data-chemin>—</span>
+            </div>
+            <div class="actions-chemin">
+              <button type="button" class="bouton bouton-secondaire" data-modifier="fichier_suivi_excel">
+                Modifier…
+              </button>
+              <button type="button" class="bouton-icone" data-ouvrir="fichier_suivi_excel" title="Ouvrir le tableau" aria-label="Ouvrir le tableau">
+                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+                  <rect x="4" y="3" width="16" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="1.8" />
+                  <path d="M4 9h16M9 3v18" fill="none" stroke="currentColor" stroke-width="1.8" />
+                </svg>
+              </button>
+            </div>
+          </li>
+
+          <li class="ligne-chemin" data-cle="fichier_tva_excel">
+            <div class="texte-chemin">
+              <span class="libelle-chemin">Tableau Excel : Calcul de la TVA</span>
+              <strong class="valeur-chemin" data-nom>—</strong>
+              <span class="chemin-complet" data-chemin>—</span>
+            </div>
+            <div class="actions-chemin">
+              <button type="button" class="bouton bouton-secondaire" data-modifier="fichier_tva_excel">
+                Modifier…
+              </button>
+              <button type="button" class="bouton-icone" data-ouvrir="fichier_tva_excel" title="Ouvrir le tableau" aria-label="Ouvrir le tableau">
+                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+                  <rect x="4" y="3" width="16" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="1.8" />
+                  <path d="M4 9h16M9 3v18" fill="none" stroke="currentColor" stroke-width="1.8" />
+                </svg>
+              </button>
+            </div>
+          </li>
+        </ul>
+
+        <div class="bloc-auto bloc-donnees">
+          <div class="ligne-auto ligne-donnees">
+            <div class="texte-auto">
+              <strong>Vous avez déjà un tableau Excel ?</strong>
+              <span class="detail-auto">
+                Choisissez votre fichier : le logiciel lit les factures qui y sont déjà
+                notées et n'ajoute que celles qui manquent, sans doublon.
+              </span>
+            </div>
+
+            <div class="actions-sauvegarde">
+              <button type="button" class="bouton bouton-secondaire" id="bouton-importer-excel">
+                <span class="icone" aria-hidden="true">📄</span>
+                Importer mon tableau
+              </button>
+              <button
+                type="button"
+                class="bouton-info"
+                data-aide="import"
+                aria-label="Comment se passe l'import d'un tableau existant ?"
+                title="Comment se passe l'import d'un tableau existant ?"
+              >
+                <svg class="icone-aide" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 10.5v6M12 7.2v.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <p
+            class="derniere-recherche"
+            id="resultat-import"
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+            hidden
+          ></p>
+        </div>
+
+        <div class="bloc-reset">
+          <button type="button" class="bouton bouton-clair" id="bouton-reset">
+            Repartir de zéro
+          </button>
+          <span class="detail-reset">
+            Efface les factures et les tableaux, après une sauvegarde complète.
+            Vos réglages et vos boîtes restent en place.
+          </span>
+          <button
+            type="button"
+            class="bouton-info"
+            data-aide="reset"
+            aria-label="Que fait « Repartir de zéro » ?"
+            title="Que fait « Repartir de zéro » ?"
+          >
+            <svg class="icone-aide" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 10.5v6M12 7.2v.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+      </section>
+
+      <!-- ETAPE 2 ------------------------------------------------------- -->
+      <section class="carte" aria-labelledby="titre-etape-2">
+        <div class="entete-etape">
+          <span class="numero-etape" aria-hidden="true">2</span>
+          <div>
+            <h2 id="titre-etape-2">Déposer et lancer le tri</h2>
+            <p class="sous-titre">Glissez vos factures dans le cadre, ou cliquez dedans pour les choisir.</p>
+          </div>
+        </div>
+
+        <div class="zone-depot" id="zone-depot" role="button" tabindex="0">
+          <span class="icone-depot" aria-hidden="true">📄</span>
+          <p class="titre-depot">Déposez ici vos factures ou une archive</p>
+          <p class="detail-depot">
+            Factures au format PDF, ou archive ZIP d'Agiris. Cliquez dans ce cadre pour
+            aller les chercher sur votre ordinateur.
+          </p>
+        </div>
+
+        <div class="barre-etape-deux">
+          <p class="compteur" id="compteur" aria-live="polite">0 facture prête à être triée</p>
+        </div>
+
+        <div class="bloc-recherche">
+          <button type="button" class="bouton bouton-secondaire bouton-large" id="bouton-chercher">
+            <span class="icone" aria-hidden="true">📥</span>
+            <span id="libelle-chercher">Chercher les nouvelles factures dans mes boîtes</span>
+          </button>
+          <p class="detail-recherche" id="detail-recherche">
+            Vos boîtes Gmail, Orange et Outlook sont interrogées (celles laissées actives dans « Mes boîtes »).
+            Vos e-mails ne sont ni marqués comme lus, ni déplacés.
+          </p>
+          <p class="derniere-recherche" id="derniere-recherche" hidden></p>
+
+          <button
+            type="button"
+            class="bouton bouton-secondaire bouton-large bouton-mails-ignores"
+            id="bouton-mails-ignores"
+            aria-haspopup="dialog"
+            aria-controls="voile-mails-ignores"
+          >
+            <span class="icone" aria-hidden="true">✉️</span>
+            <span id="libelle-mails-ignores">Mails avec un PDF non retenu</span>
+          </button>
+
+          <div class="bloc-plancher">
+            <span class="libelle-plancher" id="libelle-plancher">
+              Ne chercher que les factures reçues depuis
+            </span>
+            <div class="choix-plancher">
+              <select
+                class="choix-date"
+                id="choix-plancher-mois"
+                aria-labelledby="libelle-plancher"
+              ></select>
+              <select
+                class="choix-date"
+                id="choix-plancher-annee"
+                aria-labelledby="libelle-plancher"
+              ></select>
+            </div>
+            <button
+              type="button"
+              class="bouton-info"
+              data-aide="plancher"
+              aria-label="À quoi sert cette limite de date ?"
+              title="À quoi sert cette limite de date ?"
+            >
+              <svg class="icone-aide" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 10.5v6M12 7.2v.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="bloc-agiris">
+          <button
+            type="button"
+            class="bouton bouton-secondaire bouton-large"
+            id="bouton-agiris"
+          >
+            <span class="icone" aria-hidden="true">🧾</span>
+            <span>Ouvrir le portail Agiris</span>
+          </button>
+          <p class="detail-recherche">
+            Ouvre Agiris dans votre navigateur, sur la page des factures reçues. Vous y
+            téléchargez l'export de vos factures (archive ZIP ou PDF), puis vous le
+            glissez dans le cadre ci-dessus. Aucun mot de passe Agiris n'est enregistré
+            par le logiciel.
+          </p>
+        </div>
+
+        <div class="bloc-simulation">
+          <label class="case-simulation" for="curseur-simulation">
+            <input type="checkbox" id="curseur-simulation" />
+            <span class="texte-simulation">
+              <strong>Mode simulation</strong>
+              <span class="detail-simulation">
+                Essai à blanc : le logiciel lit les factures déposées et montre ce qu'il
+                ferait, mais ne range rien, n'ajoute rien aux tableaux et ne modifie aucun
+                fichier. Pratique pour essayer sans risque.
+              </span>
+            </span>
+          </label>
+          <button
+            type="button"
+            class="bouton-info"
+            data-aide="simulation"
+            aria-label="Comment fonctionne le mode simulation ?"
+            title="Comment fonctionne le mode simulation ?"
+          >
+            <svg class="icone-aide" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 10.5v6M12 7.2v.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+
+        <button type="button" class="bouton bouton-principal" id="bouton-lancer" disabled>
+          <span class="icone" aria-hidden="true">▶️</span>
+          Lancer le tri maintenant
+        </button>
+
+        <div class="bloc-auto" id="bloc-auto">
+          <div class="ligne-auto">
+            <button
+              type="button"
+              class="curseur"
+              id="curseur-auto"
+              role="switch"
+              aria-checked="false"
+              aria-label="Activer ou arrêter le tri automatique"
+              title="Activer ou arrêter le tri automatique"
+            >
+              <span class="bille" aria-hidden="true"></span>
+            </button>
+
+            <div class="texte-auto">
+              <strong>Tri automatique tous les jours</strong>
+              <span class="detail-auto" id="detail-auto">
+                Désactivé : le tri ne démarre que lorsque vous cliquez sur le bouton.
+              </span>
+            </div>
+
+            <div class="heure-auto">
+              <label class="libelle-heure" for="champ-heure-auto">à</label>
+              <select id="champ-heure-auto" class="champ-heure" aria-label="Heure du tri automatique"></select>
+              <span class="separateur-heure" aria-hidden="true">:</span>
+              <select id="champ-minute-auto" class="champ-heure" aria-label="Minutes du tri automatique"></select>
+            </div>
+
+            <button
+              type="button"
+              class="bouton-info"
+              data-aide="tri_auto"
+              aria-label="Comment fonctionne le tri automatique ?"
+              title="Comment fonctionne le tri automatique ?"
+            >
+              <svg class="icone-aide" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 10.5v6M12 7.2v.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            </button>
+          </div>
+
+          <p class="derniere-recherche" id="prochain-tri-auto" hidden></p>
+          <p class="derniere-recherche" id="dernier-tri-auto" hidden></p>
+        </div>
+      </section>
+
+      <!-- ETAPE 3 ------------------------------------------------------- -->
+      <section class="carte" aria-labelledby="titre-etape-3">
+        <div class="entete-etape">
+          <span class="numero-etape" aria-hidden="true">3</span>
+          <div>
+            <h2 id="titre-etape-3">Résultat du tri</h2>
+            <p class="sous-titre" id="sous-titre-resultat">Le déroulé s'affiche ici, en direct.</p>
+          </div>
+        </div>
+
+        <div class="bandeau-simulation" id="bandeau-simulation" hidden>
+          <strong>Mode simulation : rien n'a été modifié.</strong>
+          <span>
+            Les chiffres ci-dessous montrent ce que le tri <em>aurait</em> fait. Aucune
+            facture n'a été ajoutée, aucun PDF n'a été déplacé, vos tableaux et le dossier
+            de votre comptable sont restés tels quels.
+          </span>
+        </div>
+
+        <div class="bandeau-avertissements" id="bandeau-avertissements" hidden>
+          <strong>Points à vérifier</strong>
+          <ul id="liste-avertissements"></ul>
+        </div>
+
+        <div class="bloc-progression" id="bloc-progression" hidden>
+          <p class="texte-progression" id="texte-progression" role="status" aria-live="polite">
+            Analyse de la facture…
+          </p>
+          <div
+            class="piste-progression"
+            role="progressbar"
+            aria-label="Progression du tri"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow="0"
+            id="piste"
+          >
+            <div class="remplissage-progression" id="remplissage"></div>
+          </div>
+          <button
+            type="button"
+            class="bouton bouton-secondaire bouton-arreter"
+            id="bouton-arreter-tri"
+            hidden
+          >
+            Arrêter le tri
+          </button>
+        </div>
+
+        <div class="cartes-resultat">
+          <article class="carte-resultat resultat-vert">
+            <span class="valeur-resultat" id="resultat-factures">0</span>
+            <span class="libelle-resultat" id="libelle-factures">Factures rangées et ajoutées aux tableaux Excel</span>
+          </article>
+          <article class="carte-resultat resultat-gris">
+            <span class="valeur-resultat" id="resultat-doublons">0</span>
+            <span class="libelle-resultat" id="libelle-doublons">Doublons ignorés</span>
+          </article>
+          <article class="carte-resultat resultat-orange">
+            <span class="valeur-resultat" id="resultat-a-verifier">0</span>
+            <span class="libelle-resultat" id="libelle-a-verifier">Factures restées à vérifier dans le dossier</span>
+            <button type="button" class="bouton bouton-alerte" id="bouton-a-verifier" hidden>
+              Ouvrir le dossier À vérifier
+            </button>
+            <button
+              type="button"
+              class="bouton bouton-clair bouton-reessayer"
+              id="bouton-reessayer-verifier"
+              hidden
+              title="Remet ces fichiers dans le dossier d'arrivée pour une nouvelle analyse"
+            >
+              Réessayer ces factures
+            </button>
+          </article>
+          <article class="carte-resultat resultat-bleu">
+            <span class="valeur-resultat" id="resultat-a-valider">0</span>
+            <span class="libelle-resultat" id="libelle-a-valider">Factures à valider avant comptabilisation</span>
+            <button
+              type="button"
+              class="bouton bouton-valider-factures"
+              id="bouton-valider-factures"
+              hidden
+            >
+              Valider les factures
+            </button>
+          </article>
+        </div>
+
+        <div class="bloc-totaux" id="bloc-totaux" hidden>
+          <p class="titre-totaux" id="titre-totaux">Totaux de vos factures enregistrées</p>
+          <dl class="totaux">
+            <div class="total">
+              <dt>Total hors taxes</dt>
+              <dd id="total-ht">0,00 €</dd>
+            </div>
+            <div class="total">
+              <dt>TVA</dt>
+              <dd id="total-tva">0,00 €</dd>
+            </div>
+            <div class="total total-fort">
+              <dt>Total toutes taxes comprises</dt>
+              <dd id="total-ttc">0,00 €</dd>
+            </div>
+          </dl>
+        </div>
+
+        <div class="bloc-echeances" id="bloc-echeances" hidden>
+          <h3>Factures échues non payées</h3>
+          <p class="detail-echeances" id="detail-echeances"></p>
+          <ul class="liste-echeances" id="liste-echeances"></ul>
+        </div>
+
+        <div class="bloc-factures" id="bloc-factures" hidden>
+          <h3>Vos factures enregistrées</h3>
+          <ul class="liste-factures" id="liste-factures"></ul>
+          <p class="note-liste" id="note-liste" hidden></p>
+        </div>
+
+        <div class="bloc-mois" id="bloc-mois" hidden>
+          <div class="entete-mois">
+            <h3>TVA mois par mois</h3>
+            <button
+              type="button"
+              class="bouton bouton-secondaire bouton-petit"
+              id="bouton-tri-mois"
+              aria-pressed="false"
+              title="Classe les mois du plus gros total au plus petit"
+            >
+              Trier par total
+            </button>
+          </div>
+          <div class="table-mois-cadre">
+            <table class="table-mois">
+              <thead>
+                <tr>
+                  <th scope="col">Mois</th>
+                  <th scope="col" class="col-fournisseurs">Fournisseurs</th>
+                  <th scope="col">Total HT</th>
+                  <th scope="col">TVA</th>
+                  <th scope="col">Total TTC</th>
+                </tr>
+              </thead>
+              <tbody id="corps-mois"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="bloc-relances" id="bloc-relances" hidden>
+          <div class="entete-relances">
+            <h3>Factures peut-être manquantes</h3>
+            <button
+              type="button"
+              class="bouton-info"
+              data-aide="relance"
+              aria-label="Comment fonctionne cette vérification ?"
+              title="Comment fonctionne cette vérification ?"
+            >
+              <svg class="icone-aide" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 10.5v6M12 7.2v.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            </button>
+          </div>
+          <p class="detail-relances">
+            Rien n'est envoyé à personne : voici simplement des fournisseurs chez qui vous
+            achetez d'habitude à intervalle régulier, et dont aucune facture n'est arrivée
+            depuis plus longtemps que d'ordinaire. À regarder quand vous avez un moment.
+          </p>
+          <ul class="liste-relances" id="liste-relances"></ul>
+        </div>
+
+        <div class="bloc-ressemblances" id="bloc-ressemblances" hidden>
+          <div class="entete-ressemblances">
+            <h3>Deux factures qui se ressemblent</h3>
+            <button
+              type="button"
+              class="bouton-info"
+              data-aide="doublon_proche"
+              aria-label="Pourquoi ces deux factures sont-elles montrées ?"
+              title="Pourquoi ces deux factures sont-elles montrées ?"
+            >
+              <svg class="icone-aide" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 10.5v6M12 7.2v.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            </button>
+          </div>
+          <p class="detail-ressemblances">
+            Rien n'a été supprimé : ces deux factures sont bien dans vos tableaux. Le logiciel
+            les trouve très proches (même fournisseur, et même montant ou numéro presque
+            identique). Cliquez sur une ligne pour ouvrir les deux PDF d'un coup. Vérifiez
+            sur le papier : c'est peut-être une facture reçue deux fois, ou simplement deux
+            achats différents.
+          </p>
+          <ul class="liste-ressemblances" id="liste-ressemblances"></ul>
+        </div>
+
+        <div class="bloc-journal">
+          <h3>Journal du tri</h3>
+          <ul class="journal" id="journal">
+            <li class="journal-vide" id="journal-vide">Aucun tri effectué pour le moment.</li>
+          </ul>
+        </div>
+
+        <div class="actions-finales">
+          <button type="button" class="bouton bouton-secondaire bouton-large" data-ouvrir="fichier_suivi_excel">
+            <span class="icone" aria-hidden="true">📗</span>
+            Ouvrir le suivi Excel
+          </button>
+          <button type="button" class="bouton bouton-secondaire bouton-large" data-ouvrir="fichier_tva_excel">
+            <span class="icone" aria-hidden="true">🧮</span>
+            Ouvrir le calcul de la TVA
+          </button>
+          <button type="button" class="bouton bouton-secondaire bouton-large" data-ouvrir="dossier_comptable">
+            <span class="icone" aria-hidden="true">📤</span>
+            Ouvrir le dossier comptable
+          </button>
+        </div>
+
+        <div class="bloc-auto bloc-sauvegarde">
+          <div class="ligne-auto ligne-titre-sauvegarde">
+            <div class="texte-auto">
+              <strong>Sauvegardes de vos données</strong>
+              <span class="detail-auto" id="detail-sauvegarde">
+                Une copie de sécurité se fait automatiquement chaque semaine, sans attendre une
+                ouverture ou un tri.
+              </span>
+            </div>
+
+            <div class="actions-sauvegarde">
+              <button type="button" class="bouton bouton-secondaire" id="bouton-sauvegarder">
+                <span class="icone" aria-hidden="true">💾</span>
+                Sauvegarder maintenant
+              </button>
+              <button type="button" class="bouton bouton-clair" id="bouton-restaurer">
+                <span class="icone" aria-hidden="true">↩️</span>
+                Restaurer une sauvegarde
+              </button>
+              <button type="button" class="bouton bouton-clair" data-ouvrir="sauvegardes">
+                <span class="icone" aria-hidden="true">📂</span>
+                Ouvrir mes sauvegardes
+              </button>
+              <button
+                type="button"
+                class="bouton-info"
+                data-aide="sauvegarde"
+                aria-label="Comment fonctionnent les sauvegardes ?"
+                title="Comment fonctionnent les sauvegardes ?"
+              >
+                <svg class="icone-aide" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 10.5v6M12 7.2v.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="ligne-auto ligne-copie-sauvegarde">
+            <div class="texte-auto">
+              <strong>Copie hors de l'ordinateur</strong>
+              <span class="detail-auto" id="detail-copie-sauvegarde">
+                Aucun dossier choisi. La clé n'est jamais copiée.
+              </span>
+            </div>
+            <div class="actions-sauvegarde">
+              <button type="button" class="bouton bouton-clair" id="bouton-choisir-copie">
+                <span class="icone" aria-hidden="true">📁</span>
+                Choisir un dossier
+              </button>
+              <button type="button" class="bouton bouton-clair" id="bouton-oublier-copie" hidden>
+                Retirer
+              </button>
+            </div>
+          </div>
+
+          <p class="derniere-recherche" id="prochaine-sauvegarde" hidden></p>
+
+          <div class="ligne-cle-sauvegarde">
+            <p class="texte-cle-sauvegarde">
+              Clé de déchiffrement : enregistrez-en une copie dans un autre dossier, à l'écart des sauvegardes.
+            </p>
+            <button type="button" class="bouton bouton-clair" id="bouton-enregistrer-cle">
+              <span class="icone" aria-hidden="true">🔑</span>
+              Enregistrer une copie de la clé
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <div class="message" id="message" role="status" aria-live="polite" aria-atomic="true" hidden></div>
+    </main>
+
+    <!-- FENETRE REGLAGES IA ---------------------------------------------- -->
+    <div class="voile" id="voile" hidden>
+      <div class="modale" role="dialog" aria-modal="true" aria-labelledby="titre-modale">
+        <div class="entete-modale">
+          <h2 id="titre-modale">Réglages IA</h2>
+          <button type="button" class="bouton-icone" id="bouton-fermer-modale" aria-label="Fermer"><svg class="icone-fermer" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+        </div>
+
+        <p class="explication">
+          La lecture des factures déjà électroniques ne coûte rien. Pour les factures
+          scannées, choisissez le service qui les lit.
+        </p>
+
+        <fieldset class="choix-fournisseur">
+          <legend>Service de lecture</legend>
+          <label class="option-fournisseur">
+            <input type="radio" name="fournisseur" value="gemini" checked />
+            <span>
+              <strong>Gemini (Gratuit)</strong>
+              <small>Recommandé — aucune dépense</small>
+            </span>
+          </label>
+          <label class="option-fournisseur">
+            <input type="radio" name="fournisseur" value="claude" />
+            <span>
+              <strong>Claude</strong>
+              <small>Payant, à réserver aux cas difficiles</small>
+            </span>
+          </label>
+        </fieldset>
+
+        <div class="ligne-libelle">
+          <label class="libelle-champ" for="champ-cle">Clé d'accès</label>
+          <button
+            type="button"
+            class="bouton-info"
+            data-aide="gemini"
+            aria-label="Comment obtenir la clé d'accès ?"
+            title="Comment obtenir la clé d'accès ?"
+          >
+            <svg class="icone-aide" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 10.5v6M12 7.2v.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+        <input
+          type="password"
+          id="champ-cle"
+          class="champ-saisie"
+          placeholder="Collez ici la clé fournie par le service"
+          autocomplete="off"
+        />
+        <p class="aide-cle" id="aide-cle">Aucune clé enregistrée pour ce service.</p>
+
+        <div class="actions-modale">
+          <button type="button" class="bouton bouton-principal" id="bouton-enregistrer-ia">
+            Enregistrer
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- FENETRE REMISE A ZERO -------------------------------------------- -->
+    <div class="voile" id="voile-reset" hidden>
+      <div class="modale" role="dialog" aria-modal="true" aria-labelledby="titre-reset">
+        <div class="entete-modale">
+          <h2 id="titre-reset">Repartir de zéro</h2>
+          <button type="button" class="bouton-icone" id="bouton-fermer-reset" aria-label="Fermer"><svg class="icone-fermer" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+        </div>
+
+        <p class="explication">
+          Toutes les factures enregistrées, les deux tableaux Excel et les dossiers de
+          travail seront vidés. Une sauvegarde complète est faite juste avant, dans
+          « mes sauvegardes » : rien n'est perdu. Vos réglages, votre clé d'accès et vos
+          boîtes de messagerie restent en place.
+        </p>
+
+        <div class="actions-modale">
+          <button type="button" class="bouton bouton-clair" id="bouton-annuler-reset">
+            Annuler
+          </button>
+          <button type="button" class="bouton bouton-danger" id="bouton-confirmer-reset">
+            Oui, repartir de zéro
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- FENETRE RESTAURATION D'UNE SAUVEGARDE --------------------------- -->
+    <div class="voile" id="voile-restauration" hidden>
+      <div
+        class="modale modale-restauration"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="titre-restauration"
+      >
+        <div class="entete-modale">
+          <h2 id="titre-restauration">Restaurer une sauvegarde</h2>
+          <button
+            type="button"
+            class="bouton-icone"
+            id="bouton-fermer-restauration"
+            aria-label="Fermer"
+          >
+            <svg class="icone-fermer" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+
+        <p class="explication">
+          Choisissez une sauvegarde. Le logiciel vérifie son manifeste, ses empreintes et
+          la clé de déchiffrement. Il crée ensuite une copie de reprise dans un nouveau
+          dossier temporaire. Vos données actuelles ne sont jamais remplacées.
+        </p>
+
+        <label class="libelle-champ" for="choix-sauvegarde">Sauvegarde à restaurer</label>
+        <select
+          id="choix-sauvegarde"
+          class="champ-saisie"
+          aria-describedby="resume-sauvegarde"
+        ></select>
+        <p class="detail-choix-sauvegarde" id="detail-choix-sauvegarde" aria-hidden="true"></p>
+        <button type="button" class="bouton bouton-secondaire" id="bouton-choisir-sauvegarde">
+          Choisir un autre dossier…
+        </button>
+
+        <p class="aide-cle" id="resume-sauvegarde" role="status" aria-live="polite">
+          Chargement des sauvegardes…
+        </p>
+
+        <div class="bandeau-reprise">
+          <strong>Destination temporaire</strong>
+          <span>
+            Un nouveau dossier sera créé à part. Les fichiers de l'application ne seront
+            pas modifiés.
+          </span>
+        </div>
+
+        <label class="case-confirmation" for="confirmation-restauration">
+          <input type="checkbox" id="confirmation-restauration" />
+          <span>
+            <strong>Je confirme la restauration dans un dossier temporaire.</strong>
+            <span class="detail-confirmation">
+              Je comprends qu'aucune donnée actuelle ne sera remplacée.
+            </span>
+          </span>
+        </label>
+
+        <div class="resultat-restauration" id="resultat-restauration" hidden>
+          <p id="texte-resultat-restauration" role="status" aria-live="polite"></p>
+          <button type="button" class="bouton bouton-secondaire" id="bouton-ouvrir-restauration">
+            Ouvrir le dossier restauré
+          </button>
+        </div>
+
+        <div class="actions-modale">
+          <button type="button" class="bouton bouton-principal" id="bouton-restaurer-temporaire" disabled>
+            Restaurer dans un dossier temporaire
+          </button>
+          <button type="button" class="bouton bouton-clair" id="bouton-fermer-restauration-pied">
+            Fermer
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- FENETRE D'EXPLICATION (boutons i) ------------------------------- -->
+    <div class="voile" id="voile-aide" hidden>
+      <div class="modale modale-aide" role="dialog" aria-modal="true" aria-labelledby="titre-aide">
+        <div class="entete-modale">
+          <h2 id="titre-aide">Explication</h2>
+          <button type="button" class="bouton-icone" id="bouton-fermer-aide" aria-label="Fermer"><svg class="icone-fermer" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+        </div>
+        <div class="corps-aide" id="corps-aide"></div>
+        <div class="actions-modale">
+          <button type="button" class="bouton bouton-principal" id="bouton-compris-aide">J'ai compris</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- FENETRE « MES BOITES » ------------------------------------------ -->
+    <div class="voile" id="voile-boites" hidden>
+      <div class="modale modale-boites" role="dialog" aria-modal="true" aria-labelledby="titre-boites-modale">
+        <div class="entete-modale">
+          <h2 id="titre-boites-modale">Mes boîtes de messagerie</h2>
+          <button type="button" class="bouton-icone" id="bouton-fermer-boites" aria-label="Fermer"><svg class="icone-fermer" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+        </div>
+
+        <p class="explication">
+          Renseignez les identifiants une seule fois, puis utilisez le curseur de chaque
+          boîte pour décider si le tri la lit ou la laisse tranquille.
+          Vos e-mails ne sont jamais marqués comme lus ni supprimés.
+        </p>
+
+        <!-- Boîte mail principale : Gmail, Orange ou Wanadoo ---------------- -->
+        <section class="section-boite" aria-labelledby="titre-section-gmail">
+          <div class="entete-boite" data-boite="gmail">
+            <strong class="titre-section-boite" id="titre-section-gmail">Gmail, Orange ou Wanadoo</strong>
+            <span class="etat-boite" id="etat-boite-gmail">Non connecté</span>
+            <button
+              type="button"
+              class="curseur"
+              id="curseur-gmail"
+              role="switch"
+              aria-checked="false"
+              aria-label="Lire cette boîte Gmail, Orange ou Wanadoo pendant le tri"
+              title="Lire cette boîte Gmail, Orange ou Wanadoo pendant le tri"
+            >
+              <span class="bille" aria-hidden="true"></span>
+            </button>
+          </div>
+
+          <label class="libelle-champ" for="champ-gmail-adresse">Adresse e-mail</label>
+          <input
+            type="email"
+            id="champ-gmail-adresse"
+            class="champ-saisie"
+            placeholder="prenom@gmail.com ou prenom@orange.fr"
+            autocomplete="off"
+            spellcheck="false"
+          />
+
+          <div class="ligne-libelle">
+            <label class="libelle-champ" for="champ-gmail-mdp">Mot de passe spécial messagerie</label>
+            <button
+              type="button"
+              class="bouton-info"
+              data-aide="gmail"
+              aria-label="Comment obtenir le mot de passe de la messagerie ?"
+              title="Comment obtenir le mot de passe de la messagerie ?"
+            >
+              <svg class="icone-aide" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 10.5v6M12 7.2v.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            </button>
+          </div>
+          <input
+            type="password"
+            id="champ-gmail-mdp"
+            class="champ-saisie"
+            placeholder="Gmail : les 16 lettres · Orange : mot de passe dédié"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <p class="aide-cle" id="aide-gmail">Aucune boîte connectée pour le moment.</p>
+
+          <div class="actions-modale actions-modale-double">
+            <button type="button" class="bouton bouton-principal" id="bouton-enregistrer-gmail">
+              Connecter ma boîte
+            </button>
+            <button type="button" class="bouton bouton-clair" id="bouton-deconnecter-gmail" hidden>
+              Déconnecter ma boîte
+            </button>
+          </div>
+        </section>
+
+        <!-- Outlook ----------------------------------------------------- -->
+        <section class="section-boite" aria-labelledby="titre-outlook">
+          <div class="entete-boite" data-boite="outlook">
+            <strong class="titre-section-boite" id="titre-outlook">Outlook</strong>
+            <span class="etat-boite" id="etat-boite-outlook">Non connecté</span>
+            <button
+              type="button"
+              class="curseur"
+              id="curseur-outlook"
+              role="switch"
+              aria-checked="false"
+              aria-label="Lire cette boîte Outlook pendant le tri"
+              title="Lire cette boîte Outlook pendant le tri"
+            >
+              <span class="bille" aria-hidden="true"></span>
+            </button>
+          </div>
+
+          <p class="detail-outlook" id="detail-outlook">—</p>
+
+          <div class="sous-bloc-outlook" id="outlook-sans-identifiant" hidden>
+            <div class="ligne-libelle">
+              <label class="libelle-outlook" for="champ-outlook">Identifiant d'application Microsoft</label>
+              <button
+                type="button"
+                class="bouton-info"
+                data-aide="outlook"
+                aria-label="Comment obtenir ce code Outlook ?"
+                title="Comment obtenir ce code Outlook ?"
+              >
+                <svg class="icone-aide" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 10.5v6M12 7.2v.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+              </button>
+            </div>
+            <div class="ligne-outlook">
+              <input
+                type="text"
+                id="champ-outlook"
+                class="champ-outlook"
+                placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+                autocomplete="off"
+                spellcheck="false"
+              />
+              <button type="button" class="bouton bouton-secondaire" id="bouton-enregistrer-outlook">
+                Enregistrer
+              </button>
+            </div>
+          </div>
+
+          <div class="sous-bloc-outlook" id="outlook-a-connecter" hidden>
+            <button type="button" class="bouton bouton-principal" id="bouton-connecter-outlook">
+              Connecter ma boîte
+            </button>
+          </div>
+
+          <div class="sous-bloc-outlook" id="outlook-code" hidden>
+            <p class="code-outlook">
+              Page Microsoft ouverte dans votre navigateur. Tapez-y ce code :
+              <strong id="valeur-code-outlook">—</strong>
+            </p>
+            <button type="button" class="bouton bouton-secondaire" id="bouton-ouvrir-microsoft">
+              Ouvrir la page Microsoft
+            </button>
+            <p class="detail-outlook">Cette fenêtre se mettra à jour dès que l'accès est autorisé.</p>
+          </div>
+
+          <div class="sous-bloc-outlook" id="outlook-connecte" hidden>
+            <div class="ligne-libelle">
+              <span class="libelle-outlook">Dossiers où arrivent les factures</span>
+              <button
+                type="button"
+                class="bouton-info"
+                data-aide="outlook_dossiers"
+                aria-label="Quels dossiers surveiller ?"
+                title="Quels dossiers surveiller ?"
+              >
+                <svg class="icone-aide" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 10.5v6M12 7.2v.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+              </button>
+            </div>
+            <p class="detail-outlook" id="detail-dossiers-outlook">Boîte de réception</p>
+            <button
+              type="button"
+              class="bouton bouton-secondaire"
+              id="bouton-choisir-dossiers-outlook"
+            >
+              Choisir les dossiers
+            </button>
+
+            <div class="sous-bloc-outlook" id="outlook-choix-dossiers" hidden>
+              <p class="explication-dossiers" id="explication-dossiers-outlook">
+                Cochez les dossiers de votre courrier où arrivent les factures.
+                Les autres ne seront pas lus.
+              </p>
+              <p class="detail-outlook" id="etat-dossiers-outlook"></p>
+              <ul class="liste-dossiers-outlook" id="liste-dossiers-outlook"></ul>
+              <div class="actions-choix-dossiers">
+                <button
+                  type="button"
+                  class="bouton bouton-principal"
+                  id="bouton-enregistrer-dossiers-outlook"
+                >
+                  Enregistrer
+                </button>
+                <button
+                  type="button"
+                  class="bouton bouton-clair"
+                  id="bouton-fermer-dossiers-outlook"
+                >
+                  Annuler
+                </button>
+              </div>
+            </div>
+
+            <div class="ligne-outlook ligne-deconnecter-outlook" id="ligne-deconnecter-outlook">
+              <button type="button" class="bouton bouton-clair" id="bouton-deconnecter-outlook">
+                Déconnecter ma boîte
+              </button>
+            </div>
+          </div>
+
+          <p class="code-boite" id="code-boite-outlook" hidden></p>
+        </section>
+      </div>
+    </div>
+
+    <!-- FENETRE « MAILS AVEC UN PDF NON RETENU » ------------------------ -->
+    <div class="voile" id="voile-mails-ignores" hidden>
+      <div
+        class="modale modale-mails-ignores"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="titre-mails-ignores"
+      >
+        <div class="entete-modale">
+          <h2 id="titre-mails-ignores">Mails avec un PDF non retenu</h2>
+          <button
+            type="button"
+            class="bouton-icone"
+            id="bouton-fermer-mails-ignores"
+            aria-label="Fermer"
+          >
+            <svg class="icone-fermer" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+
+        <p class="explication">
+          Ces mails contiennent un PDF, mais la recherche automatique ne les a pas retenus.
+          Vous pouvez récupérer le PDF à la main. Le mail n'est pas marqué comme lu, ni déplacé,
+          ni supprimé.
+        </p>
+
+        <p class="derniere-recherche" id="compteur-mails-ignores"></p>
+        <ul
+          class="liste-factures liste-factures-modale liste-mails-ignores"
+          id="liste-mails-ignores"
+          hidden
+        ></ul>
+        <p class="note-liste" id="vide-mails-ignores" hidden>
+          Aucun mail avec un PDF non retenu pour le moment.
+        </p>
+        <p
+          class="note-mails-ignores"
+          id="note-mails-ignores"
+          role="status"
+          aria-live="polite"
+          hidden
+        ></p>
+        <p class="note-liste">
+          La récupération enregistre le PDF dans le dossier d'arrivée. Lancez ensuite le tri pour
+          le classer. « Retirer de la liste » ne supprime ni le mail dans la boîte ni le PDF.
+        </p>
+      </div>
+    </div>
+
+    <!-- FENETRE « MES FACTURES » (recherche) --------------------------- -->
+    <div class="voile" id="voile-factures" hidden>
+      <div class="modale modale-factures" role="dialog" aria-modal="true" aria-labelledby="titre-factures">
+        <div class="entete-modale">
+          <h2 id="titre-factures">Mes factures</h2>
+          <button type="button" class="bouton-icone" id="bouton-fermer-factures" aria-label="Fermer"><svg class="icone-fermer" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+        </div>
+
+        <p class="explication">
+          Retrouvez une facture déjà enregistrée, puis ouvrez son PDF. Tapez un fournisseur,
+          un mois (« novembre » ou « 11 »), un numéro, un montant ou un statut (« payée »,
+          « à payer », « en retard »). Filtrez ensuite la liste, puis exportez la sélection en
+          Excel.
+        </p>
+
+        <div class="ligne-libelle">
+          <label class="libelle-champ" for="champ-recherche-facture">Rechercher</label>
+          <button
+            type="button"
+            class="bouton-info"
+            data-aide="mes_factures"
+            aria-label="Comment fonctionne la recherche ?"
+            title="Comment fonctionne la recherche ?"
+          >
+            <svg class="icone-aide" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 10.5v6M12 7.2v.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+        <input
+          type="search"
+          id="champ-recherche-facture"
+          class="champ-saisie"
+          placeholder="Par exemple : Dafy, novembre, 1 200, FA-2026"
+          autocomplete="off"
+          spellcheck="false"
+        />
+
+        <fieldset class="filtres-factures">
+          <legend>Filtrer la sélection</legend>
+          <div class="grille-filtres-factures">
+            <div class="champ-filtre champ-filtre-large">
+              <label class="libelle-champ" for="filtre-fournisseur">Fournisseur</label>
+              <select id="filtre-fournisseur" class="champ-saisie">
+                <option value="">Tous les fournisseurs</option>
+              </select>
+            </div>
+            <div class="champ-filtre">
+              <label class="libelle-champ" for="filtre-type">Type</label>
+              <select id="filtre-type" class="champ-saisie">
+                <option value="">Tous les types</option>
+                <option value="FACTURE">Factures</option>
+                <option value="AVOIR">Avoirs</option>
+              </select>
+            </div>
+            <div class="champ-filtre">
+              <label class="libelle-champ" for="filtre-pdf">PDF</label>
+              <select id="filtre-pdf" class="champ-saisie">
+                <option value="">Tous</option>
+                <option value="avec">PDF présent</option>
+                <option value="sans">PDF introuvable</option>
+              </select>
+            </div>
+            <div class="champ-filtre">
+              <label class="libelle-champ" for="filtre-debut">Date de facture (début)</label>
+              <input type="date" id="filtre-debut" class="champ-saisie" />
+            </div>
+            <div class="champ-filtre">
+              <label class="libelle-champ" for="filtre-fin">Date de facture (fin)</label>
+              <input type="date" id="filtre-fin" class="champ-saisie" />
+            </div>
+            <div class="champ-filtre">
+              <label class="libelle-champ" for="filtre-montant-min">Montant TTC min (€)</label>
+              <input
+                type="text"
+                id="filtre-montant-min"
+                class="champ-saisie"
+                inputmode="decimal"
+                autocomplete="off"
+                placeholder="Par exemple : 0"
+              />
+            </div>
+            <div class="champ-filtre">
+              <label class="libelle-champ" for="filtre-montant-max">Montant TTC max (€)</label>
+              <input
+                type="text"
+                id="filtre-montant-max"
+                class="champ-saisie"
+                inputmode="decimal"
+                autocomplete="off"
+                placeholder="Par exemple : 2 000"
+              />
+            </div>
+          </div>
+          <p class="aide-filtres-factures">
+            Pour un avoir, le montant TTC est comparé en valeur positive.
+          </p>
+          <div class="actions-filtres-factures">
+            <p class="note-filtres-factures" id="note-filtres-factures" role="alert" hidden></p>
+            <button
+              type="button"
+              class="bouton bouton-clair bouton-petit"
+              id="bouton-reinitialiser-filtres"
+            >
+              Effacer les filtres
+            </button>
+          </div>
+        </fieldset>
+
+        <div class="entete-resultats-factures">
+          <p class="derniere-recherche" id="compteur-factures"></p>
+          <button
+            type="button"
+            class="bouton bouton-secondaire bouton-petit"
+            id="bouton-exporter-factures"
+            disabled
+          >
+            Exporter la sélection
+          </button>
+        </div>
+        <p class="note-export-factures" id="note-export-factures" role="status" aria-live="polite" hidden></p>
+        <ul class="liste-factures liste-factures-modale" id="liste-recherche-factures"></ul>
+        <p class="note-liste" id="vide-recherche-factures" hidden>
+          Aucune facture ne correspond à cette recherche.
+        </p>
+        <p class="note-liste">
+          Sur chaque ligne, « Ouvrir le PDF » affiche la facture, « Marquer payée » note son
+          paiement, « Corriger » répare une erreur de lecture et « Annuler » retire une
+          facture saisie par erreur. « Exporter la sélection » enregistre en Excel toutes les
+          factures qui correspondent à la recherche et aux filtres.
+        </p>
+      </div>
+    </div>
+
+    <!-- FENETRE « CORRIGER UNE FACTURE » ------------------------------- -->
+    <div class="voile" id="voile-corriger" hidden>
+      <div class="modale" role="dialog" aria-modal="true" aria-labelledby="titre-corriger">
+        <div class="entete-modale">
+          <h2 id="titre-corriger">Corriger une facture</h2>
+          <button
+            type="button"
+            class="bouton-icone"
+            id="bouton-fermer-corriger"
+            aria-label="Fermer"
+          >
+            <svg class="icone-fermer" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+
+        <p class="explication">
+          Comparez avec la facture papier, corrigez ce qui est faux, puis enregistrez.
+          Les tableaux et le dossier de votre comptable se mettent à jour tout seuls.
+          Vous pouvez aussi indiquer la date d'échéance et marquer la facture payée.
+        </p>
+
+        <div class="ligne-libelle">
+          <label class="libelle-champ" for="corriger-fournisseur">Nom du fournisseur</label>
+          <button
+            type="button"
+            class="bouton-info"
+            data-aide="corriger_facture"
+            aria-label="Comment corriger une facture ?"
+            title="Comment corriger une facture ?"
+          >
+            <svg class="icone-aide" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 10.5v6M12 7.2v.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+        <input
+          type="text"
+          id="corriger-fournisseur"
+          class="champ-saisie"
+          autocomplete="off"
+          spellcheck="false"
+        />
+
+        <label class="libelle-champ" for="corriger-numero">Numéro de la facture</label>
+        <input
+          type="text"
+          id="corriger-numero"
+          class="champ-saisie"
+          autocomplete="off"
+          spellcheck="false"
+        />
+
+        <label class="libelle-champ" for="corriger-date">Date de la facture</label>
+        <input type="date" id="corriger-date" class="champ-saisie" />
+
+        <div class="champs-cote">
+          <div class="champ-cote">
+            <label class="libelle-champ" for="corriger-montant">Montant total, toutes taxes (€)</label>
+            <input
+              type="text"
+              id="corriger-montant"
+              class="champ-saisie"
+              inputmode="decimal"
+              autocomplete="off"
+              placeholder="Par exemple : 1 234,56"
+            />
+          </div>
+          <div class="champ-cote">
+            <label class="libelle-champ" for="corriger-type">Type de document</label>
+            <select id="corriger-type" class="champ-saisie">
+              <option value="FACTURE">Facture</option>
+              <option value="AVOIR">Avoir (note de crédit)</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="bloc-taux-tva" hidden>
+          <label class="libelle-champ" for="corriger-taux-tva">Nouveau taux de TVA des lignes sans compte comptable</label>
+          <select id="corriger-taux-tva" class="champ-saisie">
+            <option value="">Garder le taux actuel</option>
+            <option value="20">20 %</option>
+            <option value="10">10 %</option>
+            <option value="5.5">5,5 %</option>
+            <option value="2.1">2,1 %</option>
+          </select>
+          <p class="note-correction" id="note-taux-tva"></p>
+        </div>
+
+        <div id="bloc-origine-avoir" hidden>
+          <label class="libelle-champ" for="corriger-numero-origine">Numéro de la facture d'origine (pour un avoir)</label>
+          <input
+            type="text"
+            id="corriger-numero-origine"
+            class="champ-saisie"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="Par exemple : F-2026-100"
+          />
+        </div>
+
+        <div id="bloc-identite" hidden>
+          <label class="libelle-champ" for="corriger-destinataire">Destinataire (entreprise cliente)</label>
+          <input
+            type="text"
+            id="corriger-destinataire"
+            class="champ-saisie"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <label class="libelle-champ" for="corriger-siren">SIREN ou SIRET du fournisseur</label>
+          <input
+            type="text"
+            id="corriger-siren"
+            class="champ-saisie"
+            inputmode="numeric"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <label class="libelle-champ" for="corriger-tva">Numéro de TVA du fournisseur</label>
+          <input
+            type="text"
+            id="corriger-tva"
+            class="champ-saisie"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <label class="libelle-champ" for="corriger-iban">IBAN du fournisseur</label>
+          <input
+            type="text"
+            id="corriger-iban"
+            class="champ-saisie"
+            autocomplete="off"
+            spellcheck="false"
+          />
+        </div>
+
+        <div id="bloc-paiement" hidden>
+          <div class="champs-cote">
+            <div class="champ-cote">
+              <label class="libelle-champ" for="corriger-echeance">Date d'échéance (facultatif)</label>
+              <input type="date" id="corriger-echeance" class="champ-saisie" />
+            </div>
+            <div class="champ-cote">
+              <label class="libelle-champ" for="corriger-statut-paiement">Suivi du paiement</label>
+              <select id="corriger-statut-paiement" class="champ-saisie">
+                <option value="a_payer">À payer</option>
+                <option value="payee">Payée</option>
+              </select>
+            </div>
+          </div>
+          <div id="bloc-date-paiement" hidden>
+            <label class="libelle-champ" for="corriger-date-paiement">Date de paiement</label>
+            <input type="date" id="corriger-date-paiement" class="champ-saisie" />
+          </div>
+          <p class="note-paiement">Laissez la date d'échéance vide si elle n'est pas écrite sur la facture.</p>
+        </div>
+
+        <p class="note-correction" id="note-correction"></p>
+
+        <div class="actions-modale">
+          <button type="button" class="bouton bouton-principal" id="bouton-enregistrer-correction">
+            Enregistrer la correction
+          </button>
+          <button type="button" class="bouton bouton-secondaire" id="bouton-abandonner-correction">
+            Ne rien changer
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- FENETRE « ANNULER UNE FACTURE » -------------------------------- -->
+    <div class="voile" id="voile-annuler" hidden>
+      <div class="modale" role="dialog" aria-modal="true" aria-labelledby="titre-annuler">
+        <div class="entete-modale">
+          <h2 id="titre-annuler">Annuler une facture</h2>
+          <button
+            type="button"
+            class="bouton-icone"
+            id="bouton-fermer-annuler"
+            aria-label="Fermer"
+          >
+            <svg class="icone-fermer" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+
+        <div class="ligne-libelle">
+          <p class="libelle-champ">Avant de confirmer</p>
+          <button
+            type="button"
+            class="bouton-info"
+            data-aide="annuler_facture"
+            aria-label="Que veut dire annuler une facture ?"
+            title="Que veut dire annuler une facture ?"
+          >
+            <svg class="icone-aide" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 10.5v6M12 7.2v.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+        <p class="explication" id="texte-annuler"></p>
+        <p class="note-correction">
+          Le PDF ne sera pas effacé : il sera rangé dans un dossier « factures_annulees »,
+          au cas où vous en auriez besoin plus tard.
+        </p>
+
+        <div class="actions-modale">
+          <button type="button" class="bouton bouton-danger" id="bouton-confirmer-annulation">
+            Oui, annuler cette facture
+          </button>
+          <button type="button" class="bouton bouton-secondaire" id="bouton-garder-facture">
+            Non, la garder
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- FENETRE « FACTURES A VALIDER » ---------------------------------- -->
+    <div class="voile" id="voile-validation" hidden>
+      <div class="modale modale-validation" role="dialog" aria-modal="true" aria-labelledby="titre-validation">
+        <div class="entete-modale">
+          <h2 id="titre-validation">Factures à valider</h2>
+          <button
+            type="button"
+            class="bouton-icone"
+            id="bouton-fermer-validation"
+            aria-label="Fermer"
+          >
+            <svg class="icone-fermer" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+
+        <p class="explication">
+          Ces factures attendent votre accord avant d'être ajoutées aux tableaux et au
+          dossier de votre comptable. Ouvrez le PDF, vérifiez-le, puis validez, corrigez
+          ou refusez chaque facture.
+        </p>
+
+        <p class="derniere-recherche" id="compteur-validation"></p>
+        <ul class="liste-factures liste-validation" id="liste-validation"></ul>
+        <p class="note-liste" id="vide-validation" hidden>
+          Aucune facture n'attend de validation.
+        </p>
+      </div>
+    </div>
+
+    <!-- FENETRE « REFUSER UNE FACTURE » -------------------------------- -->
+    <div class="voile" id="voile-refuser" hidden>
+      <div class="modale" role="dialog" aria-modal="true" aria-labelledby="titre-refuser">
+        <div class="entete-modale">
+          <h2 id="titre-refuser">Refuser une facture</h2>
+          <button
+            type="button"
+            class="bouton-icone"
+            id="bouton-fermer-refuser"
+            aria-label="Fermer"
+          >
+            <svg class="icone-fermer" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+
+        <p class="explication" id="texte-refuser"></p>
+        <p class="note-correction">
+          La facture ne sera pas comptabilisée. Le PDF ne sera pas effacé : il sera rangé
+          dans le dossier « documents_ecartes », au cas où vous en auriez besoin.
+        </p>
+
+        <div class="actions-modale">
+          <button type="button" class="bouton bouton-danger" id="bouton-confirmer-refus">
+            Oui, refuser cette facture
+          </button>
+          <button type="button" class="bouton bouton-secondaire" id="bouton-annuler-refus">
+            Non, la garder
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <script src="app.js"></script>
+  </body>
+</html>

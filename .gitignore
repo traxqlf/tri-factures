@@ -1,0 +1,67 @@
+# ---------------------------------------------------------------------------
+# Secrets
+# ---------------------------------------------------------------------------
+.env
+.env.*
+!.env.example
+
+# ---------------------------------------------------------------------------
+# Environnement Python
+# ---------------------------------------------------------------------------
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Réglages, secrets et données locales (peuvent contenir des clés ou des données métier)
+config/
+
+# Application macOS générée (contient des chemins absolus)
+*.app/
+
+# ---------------------------------------------------------------------------
+# Données métier (jamais versionnées)
+# ---------------------------------------------------------------------------
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+*.xlsx
+*.xls
+*.zip
+
+entree_factures/
+archives_fournisseurs/
+factures_annulees/
+A_VERIFIER/
+doublons_ignores/
+documents_ecartes/
+pour_mon_comptable/
+sauvegardes/
+data/
+logs/
+gui_stdout.txt
+diagnostic_windows.txt
+.test_sandbox/
+artifacts/
+RAPPORT_MIGRATION.txt
+
+# ---------------------------------------------------------------------------
+# Système / éditeurs
+# ---------------------------------------------------------------------------
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# ---------------------------------------------------------------------------
+# Outils et couverture locale
+# ---------------------------------------------------------------------------
+.coverage*
+.cloud-attachments/
+.freebuff/

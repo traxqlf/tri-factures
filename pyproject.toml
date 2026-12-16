@@ -1,0 +1,77 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tri-factures"
+version = "0.2.0"
+description = "Tri automatique des factures fournisseurs"
+requires-python = ">=3.12"
+dependencies = [
+    "google-genai==3.8.0",
+    "pydantic==2.14.4",
+    "python-dotenv==1.2.4",
+    "openpyxl==3.1.5",
+    "factur-x==7.10",
+    "pypdf==7.3.1",
+    "pywebview==6.2.1",
+    "anthropic==2.18.0",
+    "cryptography==51.0.1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest==9.2.0",
+    "pytest-cov==7.1.0",
+    "coverage[toml]==7.18.0",
+    "ruff==0.17.7",
+    "mypy==2.4.1",
+    "playwright==1.65.2",
+    "axe-playwright-python==0.1.10",
+]
+
+[tool.setuptools]
+packages = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = ["--strict-markers"]
+markers = [
+    "integration: test lent qui utilise des fichiers temporaires",
+    "live: test réel optionnel avec un compte de test (ignoré sans variables d'environnement)",
+]
+
+[tool.coverage.run]
+branch = true
+source = ["src"]
+omit = ["src/__init__.py"]
+
+[tool.coverage.report]
+fail_under = 85
+show_missing = true
+skip_covered = false
+exclude_lines = [
+    "pragma: no cover",
+    "if __name__ == .__main__.:",
+    "raise NotImplementedError",
+    "if TYPE_CHECKING:",
+]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+extend-exclude = [".venv", "build", "dist"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
+ignore = ["E501"]
+
+[tool.mypy]
+python_version = "3.12"
+files = ["main.py", "app_gui.py", "src"]
+check_untyped_defs = true
+ignore_missing_imports = true
+warn_unused_ignores = false
+exclude = ["tests/", "test_pipeline.py"]
+
