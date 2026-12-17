@@ -148,6 +148,7 @@ class ImapFactice:
         self.par_message_id: dict[str, list[bytes]] = {}
         self.non_lus: bytes = b""
         self.lus: bytes = b""
+        self.uidvalidite: bytes = b""
 
     def login(self, adresse: str, mot_de_passe: str) -> tuple[str, list[bytes]]:
         self.commandes.append(("login", adresse, mot_de_passe))
@@ -165,6 +166,12 @@ class ImapFactice:
         assert readonly is True
         self.select_appele.append((nom, readonly))
         return "OK", [b"1"]
+
+    def response(self, cle: str) -> tuple[str, list[bytes | None]]:
+        self.commandes.append(("response", cle))
+        if cle.upper() == "UIDVALIDITY" and self.uidvalidite:
+            return cle, [self.uidvalidite]
+        return cle, [None]
 
     def search(self, charset: str | None, *criteres: str) -> tuple[str, list[bytes]]:
         self.commandes.append(("search", *criteres))
@@ -418,6 +425,157 @@ def test_gmail_recuperation_par_uid_si_message_id_inconnu(
         Path(gmail_fetcher.FICHIER_VUS).read_text(encoding="utf-8")
     )
     assert _commandes_ecriture(client) == []
+
+
+def test_gmail_recherche_suivante_ne_relit_pas_les_mails_ignores(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = ImapFactice("imap.gmail.com", 993)
+    client.messages[b"7"] = _message_mail(
+        "Votre commande 7",
+        message_id="<ignore7@example.com>",
+        date="Thu, 05 Nov 2026 10:00:00 +0100",
+    )
+    client.entetes[b"7"] = b"Message-ID: <ignore7@example.com>\r\n"
+    client.lus = b"7"
+    _configurer_gmail(monkeypatch, "moi@gmail.com", client)
+    destination = tmp_path / "entree"
+
+    gmail_fetcher.recuperer_factures(destination, limite=10)
+    assert [m["objet"] for m in gmail_fetcher.lister_mails_ignores()] == [
+        "Votre commande 7"
+    ]
+    fetches_apres_premiere = list(client.fetch_appeles)
+
+    # Rien de nouveau : la deuxieme recherche ne relit aucun mail.
+    gmail_fetcher.recuperer_factures(destination, limite=10)
+    assert client.fetch_appeles == fetches_apres_premiere
+    assert len(gmail_fetcher.lister_mails_ignores()) == 1
+
+    # Un nouveau mail lu avec PDF est ajoute, sans relire l'ancien.
+    client.messages[b"9"] = _message_mail(
+        "Votre commande 9",
+        message_id="<ignore9@example.com>",
+        date="Fri, 06 Nov 2026 10:00:00 +0100",
+    )
+    client.entetes[b"9"] = b"Message-ID: <ignore9@example.com>\r\n"
+    client.lus = b"7 9"
+    gmail_fetcher.recuperer_factures(destination, limite=10)
+    assert [m["objet"] for m in gmail_fetcher.lister_mails_ignores()] == [
+        "Votre commande 9",
+        "Votre commande 7",
+    ]
+    assert [uid for uid, _spec in client.fetch_appeles].count(b"7") == [
+        uid for uid, _spec in fetches_apres_premiere
+    ].count(b"7")
+
+
+def test_gmail_curseur_separe_par_adresse(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = ImapFactice("imap.gmail.com", 993)
+    client.messages[b"7"] = _message_mail("Premier compte", message_id="<un@example.com>")
+    client.entetes[b"7"] = b"Message-ID: <un@example.com>\r\n"
+    client.lus = b"7"
+    _configurer_gmail(monkeypatch, "moi@gmail.com", client)
+    destination = tmp_path / "entree"
+    gmail_fetcher.recuperer_factures(destination, limite=10)
+    assert [m["objet"] for m in gmail_fetcher.lister_mails_ignores()] == [
+        "Premier compte"
+    ]
+
+    # Une autre boite a son propre curseur : son mail n'est pas ignore.
+    client.messages[b"7"] = _message_mail("Second compte", message_id="<deux@example.com>")
+    client.entetes[b"7"] = b"Message-ID: <deux@example.com>\r\n"
+    _configurer_gmail(monkeypatch, "autre@gmail.com", client)
+    gmail_fetcher.recuperer_factures(destination, limite=10)
+    assert [m["objet"] for m in gmail_fetcher.lister_mails_ignores()] == [
+        "Premier compte",
+        "Second compte",
+    ]
+
+
+def test_gmail_plus_de_20_nouveaux_mails_ne_perd_aucun_mail(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = ImapFactice("imap.gmail.com", 993)
+    for numero in range(1, 26):
+        uid = str(numero).encode()
+        client.messages[uid] = _message_mail(
+            f"Facture {numero}",
+            message_id=f"<f{numero}@example.com>",
+        )
+        client.entetes[uid] = f"Message-ID: <f{numero}@example.com>\r\n".encode()
+    client.lus = b" ".join(str(numero).encode() for numero in range(1, 26))
+    _configurer_gmail(monkeypatch, "moi@gmail.com", client)
+    destination = tmp_path / "entree"
+
+    gmail_fetcher.recuperer_factures(destination, limite=10)
+    assert len(gmail_fetcher.lister_mails_ignores()) == 20
+
+    # Le curseur n'a pas avance : la recherche suivante reprend les 5 mails
+    # restants au lieu de les perdre.
+    gmail_fetcher.recuperer_factures(destination, limite=10)
+    objets = {m["objet"] for m in gmail_fetcher.lister_mails_ignores()}
+    assert objets == {f"Facture {numero}" for numero in range(1, 26)}
+
+    # Une fois tout examine, plus aucun mail n'est relu.
+    fetches_avant = list(client.fetch_appeles)
+    gmail_fetcher.recuperer_factures(destination, limite=10)
+    assert client.fetch_appeles == fetches_avant
+
+
+def test_gmail_curseur_suit_uidvalidity(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = ImapFactice("imap.gmail.com", 993)
+    client.uidvalidite = b"1"
+    client.messages[b"7"] = _message_mail("Ancien message", message_id="<v1@example.com>")
+    client.entetes[b"7"] = b"Message-ID: <v1@example.com>\r\n"
+    client.lus = b"7"
+    _configurer_gmail(monkeypatch, "moi@gmail.com", client)
+    destination = tmp_path / "entree"
+    gmail_fetcher.recuperer_factures(destination, limite=10)
+    assert len(gmail_fetcher.lister_mails_ignores()) == 1
+
+    # Gmail reinitialise les UID (UIDVALIDITY change) : les nouveaux UID plus
+    # petits ne doivent pas etre ignores par l'ancien curseur.
+    client.uidvalidite = b"2"
+    client.messages = {
+        b"3": _message_mail("Nouveau message", message_id="<v2@example.com>")
+    }
+    client.entetes = {b"3": b"Message-ID: <v2@example.com>\r\n"}
+    client.lus = b"3"
+    gmail_fetcher.recuperer_factures(destination, limite=10)
+    objets = {m["objet"] for m in gmail_fetcher.lister_mails_ignores()}
+    assert objets == {"Ancien message", "Nouveau message"}
+
+
+def test_orange_continue_les_mails_lus_plus_anciens_apres_la_limite(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = ImapFactice("imap.orange.fr", 993)
+    for numero in range(2, 22):
+        uid = str(numero).encode()
+        client.messages[uid] = _message_mail(
+            "Newsletter",
+            message_id=f"<n{numero}@orange.fr>",
+            pieces=[],
+        )
+        client.entetes[uid] = f"Message-ID: <n{numero}@orange.fr>\r\n".encode()
+    client.messages[b"1"] = _message_mail(
+        "Votre facture", message_id="<facture@orange.fr>"
+    )
+    client.entetes[b"1"] = b"Message-ID: <facture@orange.fr>\r\n"
+    client.lus = b" ".join(str(numero).encode() for numero in range(1, 22))
+    _configurer_gmail(monkeypatch, "moi@orange.fr", client)
+    destination = tmp_path / "entree"
+
+    gmail_fetcher.recuperer_factures(destination, limite=10)
+    assert gmail_fetcher.lister_mails_ignores() == []
+    gmail_fetcher.recuperer_factures(destination, limite=10)
+    mails = gmail_fetcher.lister_mails_ignores()
+    assert [m["objet"] for m in mails] == ["Votre facture"]
 
 
 # ---------------------------------------------------------------------------

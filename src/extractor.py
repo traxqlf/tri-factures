@@ -826,6 +826,25 @@ def _est_erreur_passagere(exc: Exception) -> bool:
     return any(motif in texte for motif in _MOTIFS_PASSAGERS)
 
 
+def _est_surcharge_gemini(exc: Exception) -> bool:
+    """Vrai si Gemini signale un modele sature (503/504) a remplacer vite."""
+    texte = str(exc).lower()
+    if any(
+        motif in texte for motif in ("unavailable", "overloaded", "deadline_exceeded")
+    ):
+        return True
+    return re.search(r"\b(?:503|504)\b", texte) is not None
+
+
+def _delai_avant_reessai(
+    exc: Exception, tentative: int, delais: tuple[float, ...], autre_modele: bool
+) -> float:
+    """Attente avant un nouvel essai : nulle si un modele sature est remplace."""
+    if autre_modele and _est_surcharge_gemini(exc):
+        return 0.0
+    return delais[min(tentative - 1, len(delais) - 1)]
+
+
 def _refuse_le_thinking(exc: Exception) -> bool:
     """Vrai si l'erreur vient de l'option `thinking_budget=0` non supportee.
 
@@ -1065,19 +1084,27 @@ def extraire_avec_gemini(
                 )
                 continue
             if _est_erreur_passagere(exc) and tentatives < tentatives_max:
-                delai = delais[min(tentatives - 1, len(delais) - 1)]
                 suivant = restants[1] if len(restants) > 1 else modele_courant
+                # Un modele sature (503/504) se remplace tout de suite par un
+                # autre : attendre ne ferait que ralentir le tri.
+                delai = _delai_avant_reessai(
+                    exc,
+                    tentatives,
+                    delais,
+                    autre_modele=suivant != modele_courant,
+                )
                 logger.warning(
                     "Gemini momentanement indisponible (tentative %d/%d, modele %s) : "
-                    "nouvel essai dans %.0f s.%s (%s)",
+                    "nouvel essai%s%s (%s)",
                     tentatives,
                     tentatives_max,
                     modele_courant,
-                    delai,
+                    f" dans {delai:.0f} s" if delai else " tout de suite",
                     f" avec {suivant}" if suivant != modele_courant else "",
                     str(exc).split("{")[0].strip()[:90],
                 )
-                time.sleep(delai)
+                if delai:
+                    time.sleep(delai)
                 # Le modele sature passe en dernier : un autre peut repondre.
                 restants.append(restants.pop(0))
                 continue

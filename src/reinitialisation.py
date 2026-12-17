@@ -289,6 +289,7 @@ def reinitialiser(
         DATA_DIR / "gmail_vus.json",
         DATA_DIR / "outlook_vus.json",
         DATA_DIR / "gmail_mails_ignores.json",
+        DATA_DIR / "gmail_mails_ignores_curseurs.json",
         DATA_DIR / "outlook_mails_ignores.json",
     ):
         try:

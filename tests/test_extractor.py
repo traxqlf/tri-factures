@@ -437,6 +437,19 @@ def test_helpers_gemini() -> None:
     assert extractor._est_erreur_passagere(RuntimeError("429 quota"))
     assert extractor._est_erreur_passagere(RuntimeError("503 unavailable"))
     assert not extractor._est_erreur_passagere(RuntimeError("401 refuse"))
+    assert extractor._est_surcharge_gemini(RuntimeError("503 UNAVAILABLE"))
+    assert extractor._est_surcharge_gemini(RuntimeError("504 DEADLINE_EXCEEDED"))
+    assert not extractor._est_surcharge_gemini(RuntimeError("429 RESOURCE_EXHAUSTED"))
+    assert not extractor._est_surcharge_gemini(RuntimeError("request 15034 en erreur"))
+    assert extractor._delai_avant_reessai(
+        RuntimeError("503 UNAVAILABLE"), 1, (2.0, 4.0), True
+    ) == 0.0
+    assert extractor._delai_avant_reessai(
+        RuntimeError("429 quota"), 1, (2.0, 4.0), True
+    ) == 2.0
+    assert extractor._delai_avant_reessai(
+        RuntimeError("503 UNAVAILABLE"), 2, (2.0, 4.0), False
+    ) == 4.0
     assert extractor._refuse_le_thinking(RuntimeError("400 invalid argument"))
     assert extractor._refuse_le_thinking(RuntimeError("thinking not supported"))
     assert not extractor._refuse_le_thinking(RuntimeError("500"))
@@ -587,6 +600,64 @@ def test_gemini_simule(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     reponse.parsed = None
     reponse.text = ""
     assert extractor.extraire_avec_gemini(pdf, model="gemini-3.5-flash") is None
+
+
+def test_gemini_503_change_de_modele_sans_attente(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    pdf = tmp_path / "facture.pdf"
+    pdf.write_bytes(b"%PDF-1.4")
+    monkeypatch.setattr(extractor, "charger_env", lambda: None)
+    monkeypatch.setattr(extractor, "get_gemini_api_key", lambda: "cle")
+    monkeypatch.setattr(extractor, "_modeles_vus", ["gemini-3.8-flash", "gemini-3.7-flash"])
+    monkeypatch.setattr(extractor, "_modeles_inexistants", set())
+    monkeypatch.setattr(extractor, "_correspondance_modeles", {})
+    monkeypatch.setattr(extractor, "_sans_thinking", True)
+    monkeypatch.setattr(extractor, "_respecter_pause", lambda: None)
+    attentes: list[float] = []
+    monkeypatch.setattr(extractor.time, "sleep", lambda duree: attentes.append(duree))
+    modeles_appeles: list[str] = []
+
+    class Part:
+        @staticmethod
+        def from_bytes(**_kwargs: object) -> object:
+            return object()
+
+    faux_types = types.ModuleType("google.genai")
+    faux_types.types = faux_types  # type: ignore[attr-defined]
+    faux_types.Part = Part  # type: ignore[attr-defined]
+    faux_types.HttpOptions = lambda **kwargs: kwargs  # type: ignore[attr-defined]
+    faux_types.ThinkingConfig = lambda **kwargs: kwargs  # type: ignore[attr-defined]
+    faux_types.GenerateContentConfig = lambda **kwargs: kwargs  # type: ignore[attr-defined]
+
+    class Modeles:
+        def list(self) -> list[object]:
+            return []
+
+        def generate_content(self, **kwargs: object) -> object:
+            modeles_appeles.append(str(kwargs["model"]))
+            if len(modeles_appeles) == 1:
+                raise RuntimeError("503 UNAVAILABLE")
+            return types.SimpleNamespace(parsed=_facture())
+
+    class Client:
+        models = Modeles()
+
+        def __init__(self, api_key: str, http_options: object = None) -> None:
+            pass
+
+    faux_genai = types.ModuleType("google.genai.client")
+    faux_genai.Client = Client  # type: ignore[attr-defined]
+    faux_google = types.ModuleType("google")
+    faux_google.__path__ = []  # type: ignore[attr-defined]
+    faux_google.genai = faux_genai
+    monkeypatch.setitem(sys.modules, "google", faux_google)
+    monkeypatch.setitem(sys.modules, "google.genai", faux_types)
+
+    donnees = extractor.extraire_avec_gemini(pdf, model="gemini-3.8-flash")
+    assert donnees is not None
+    assert modeles_appeles == ["gemini-3.8-flash", "gemini-3.7-flash"]
+    assert attentes == []
 
 
 def test_gemini_erreurs(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

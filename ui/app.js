@@ -2474,6 +2474,13 @@ function rafraichirCompteur() {
   }
 }
 
+function majBoutonsVerification(visible) {
+  const boutonVerifier = document.getElementById("bouton-a-verifier");
+  if (boutonVerifier) boutonVerifier.hidden = !visible;
+  const boutonReessayer = document.getElementById("bouton-reessayer-verifier");
+  if (boutonReessayer) boutonReessayer.hidden = !visible;
+}
+
 function afficherResultats(bilan) {
   const factures = bilan.factures || 0;
   const doublons = bilan.doublons || 0;
@@ -2506,8 +2513,7 @@ function afficherResultats(bilan) {
   );
 
   // Le dossier À vérifier est resté vide pendant une simulation.
-  document.getElementById("bouton-a-verifier").hidden = aVerifier < 1 || simulation;
-  document.getElementById("bouton-reessayer-verifier").hidden = aVerifier < 1 || simulation;
+  majBoutonsVerification(aVerifier >= 1 && !simulation);
   etatInterface.aVerifier = aVerifier;
 
   // Les avertissements viennent du tri. Un rafraichissement d'etat ulterieur
@@ -3127,6 +3133,9 @@ function incrementerCompteur(evenement) {
       return;
     }
     compteursTri.aVerifier += 1;
+    // Le dossier À vérifier se remplit pendant le tri : ses boutons doivent
+    // apparaître tout de suite, sans attendre la fin du tri.
+    majBoutonsVerification(true);
   } else return;
   document.getElementById("resultat-factures").textContent = String(compteursTri.factures);
   document.getElementById("resultat-doublons").textContent = String(compteursTri.doublons);
@@ -3753,6 +3762,13 @@ function brancherBoutons() {
     const fermerValidationBouton = document.getElementById("bouton-fermer-validation");
     if (fermerValidationBouton) {
       fermerValidationBouton.addEventListener("click", fermerValidation);
+    }
+    const boutonDossierValidation = document.getElementById("bouton-dossier-validation");
+    if (boutonDossierValidation) {
+      boutonDossierValidation.addEventListener("click", async () => {
+        const ouvert = await window.pywebview.api.ouvrir_a_verifier();
+        if (!ouvert) afficherMessage("Impossible d'ouvrir le dossier À vérifier.");
+      });
     }
     voileValidation.addEventListener("click", (evenement) => {
       if (evenement.target === voileValidation) fermerValidation();

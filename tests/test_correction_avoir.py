@@ -489,6 +489,7 @@ def test_reinitialisation_complete(
     (config / "fournisseurs.json").write_text("{}", encoding="utf-8")
     (data / "gmail_vus.json").write_text("{}", encoding="utf-8")
     (data / "gmail_mails_ignores.json").write_text("[]", encoding="utf-8")
+    (data / "gmail_mails_ignores_curseurs.json").write_text("{}", encoding="utf-8")
     (data / "outlook_mails_ignores.json").write_text("[]", encoding="utf-8")
     (logs / "pipeline.log").write_text("log", encoding="utf-8")
     base.enregistrer(avoir, "8" * 64, "test", "avoir.pdf")
@@ -502,6 +503,7 @@ def test_reinitialisation_complete(
     assert not (chemins.entree / "facture.pdf").exists()
     assert not (data / "gmail_vus.json").exists()
     assert not (data / "gmail_mails_ignores.json").exists()
+    assert not (data / "gmail_mails_ignores_curseurs.json").exists()
     assert not (data / "outlook_mails_ignores.json").exists()
     assert Path(resultat["dossier"]).is_dir()
     assert resultat["fichiers"] > 0

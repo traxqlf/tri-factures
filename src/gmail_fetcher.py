@@ -45,6 +45,7 @@ import email
 import imaplib
 import json
 import logging
+import os
 import re
 import ssl
 import time
@@ -179,14 +180,19 @@ def est_configure() -> bool:
 #: jamais marquer les mails comme lus).
 FICHIER_VUS = DATA_DIR / "gmail_vus.json"
 
-#: Nombre maximal de mails deja lus examines par recherche pour la liste
-#: des mails avec un PDF non retenu.
+#: Nombre maximal de mails deja lus examines pour la liste des mails avec un
+#: PDF non retenu.
 LIMITE_IGNORES = 20
 
 
 def chemin_mails_ignores() -> Path:
     """Fichier des mails avec PDF non retenus, range a cote de `FICHIER_VUS`."""
     return Path(FICHIER_VUS).parent / "gmail_mails_ignores.json"
+
+
+def chemin_curseurs_ignores() -> Path:
+    """Curseurs des mails lus (un UID par boite), ranges a cote de `FICHIER_VUS`."""
+    return Path(FICHIER_VUS).parent / "gmail_mails_ignores_curseurs.json"
 
 
 def lister_mails_ignores() -> list[dict[str, Any]]:
@@ -986,6 +992,78 @@ def _chercher_mails_ignores(
     return _chercher_uids(client, "SEEN", *criteres) or []
 
 
+def _uid_entier(uid: bytes | str | int) -> int:
+    """Valeur numerique d'un UID IMAP (0 s'il n'est pas numerique)."""
+    try:
+        return int(uid)
+    except (TypeError, ValueError):
+        return 0
+
+
+def _uidvalidite(client: imaplib.IMAP4_SSL) -> str:
+    """UIDVALIDITY du dossier ouvert ("" si le serveur ne le donne pas)."""
+    try:
+        _nom, donnees = client.response("UIDVALIDITY")
+    except (AttributeError, imaplib.IMAP4.error):
+        return ""
+    if not donnees:
+        return ""
+    morceaux = [
+        element.decode("ascii", errors="ignore")
+        if isinstance(element, bytes)
+        else str(element)
+        for element in donnees
+        if element
+    ]
+    trouve = re.search(r"\d+", " ".join(morceaux))
+    return trouve.group(0) if trouve else ""
+
+
+def _cle_curseur(boite: str, uidvalidite: str = "") -> str:
+    """Identifie la boite connectee (adresse, nom lisible, UIDVALIDITY)."""
+    adresse, _mot_de_passe = get_gmail_identifiants()
+    cle = f"{str(adresse or '').strip().lower()}|{boite}"
+    # Si Gmail reinitialise les UID (UIDVALIDITY change), la cle change :
+    # l'ancien curseur est ignore et la boite est relue sans risque.
+    return f"{cle}|{uidvalidite}" if uidvalidite else cle
+
+
+def _lire_fichier_curseurs() -> dict[str, Any]:
+    """Contenu du fichier des curseurs (vide s'il est absent ou illisible)."""
+    try:
+        with chemin_curseurs_ignores().open("r", encoding="utf-8") as flux:
+            donnees = json.load(flux)
+    except (FileNotFoundError, json.JSONDecodeError, OSError):
+        return {}
+    return donnees if isinstance(donnees, dict) else {}
+
+
+def _lire_curseur_ignores(cle: str) -> int:
+    """UID le plus recent deja pris en compte pour cette boite (0 si inconnu)."""
+    return _uid_entier(_lire_fichier_curseurs().get(cle) or 0)
+
+
+def _ecrire_curseur_ignores(cle: str, uid: int) -> None:
+    """Memorise l'UID le plus recent examine pour cette boite."""
+    chemin = chemin_curseurs_ignores()
+    donnees = _lire_fichier_curseurs()
+    donnees[cle] = int(uid)
+    provisoire = chemin.with_name(chemin.name + ".tmp")
+    try:
+        chemin.parent.mkdir(parents=True, exist_ok=True)
+        with provisoire.open("w", encoding="utf-8") as flux:
+            json.dump(donnees, flux, ensure_ascii=False, indent=2)
+        try:
+            os.chmod(provisoire, 0o600)
+        except OSError:
+            pass
+        provisoire.replace(chemin)
+    except OSError:
+        logger.warning(
+            "Curseur des mails avec PDF non retenus non enregistre", exc_info=True
+        )
+
+
 def _enregistrer_mails_ignores(
     client: imaplib.IMAP4_SSL,
     vus: _Vus,
@@ -998,12 +1076,34 @@ def _enregistrer_mails_ignores(
 
     La boite reste en lecture seule. Ces mails sont seulement proposes dans
     la liste des mails avec PDF non retenus : l'utilisateur choisit lui-meme
-    de recuperer le fichier.
+    de recuperer le fichier. Chez Gmail, la recherche du serveur filtre deja
+    les PDF : seuls les mails plus recents que le dernier UID examine sont
+    regardes, ce qui garde chaque recherche rapide. Chez Orange, sans filtre
+    PDF cote serveur, les mails lus sont examines au fur et a mesure.
     """
     candidats = _chercher_mails_ignores(client, depuis, gmail)
+    tries = sorted(candidats, key=_uid_entier, reverse=True)
+    cle_curseur = _cle_curseur(boite, _uidvalidite(client)) if gmail else ""
+    curseur = _lire_curseur_ignores(cle_curseur) if gmail else 0
+    if gmail and curseur <= 0 and not chemin_curseurs_ignores().exists():
+        # Premiere utilisation : les mails deja listes servent de point de
+        # depart, pour ne pas reparcourir les anciens mails apres la mise a jour.
+        for entree in mails_ignores.lister(chemin_mails_ignores()):
+            if str(entree.get("boite") or "") != boite:
+                continue
+            curseur = max(curseur, _uid_entier(str(entree.get("uid") or "")))
+    plus_recent = max((_uid_entier(uid) for uid in tries), default=0)
     restants = LIMITE_IGNORES
-    for uid in reversed(candidats):
+    echec = False
+    arret_limite = False
+    for uid in tries:
+        valeur = _uid_entier(uid)
+        if gmail and valeur and valeur <= curseur:
+            break
         if restants <= 0:
+            # D'autres mails plus recents restent a examiner : le curseur ne
+            # doit pas avancer, sinon ils seraient perdus pour toujours.
+            arret_limite = True
             break
         if uid in deja_examines:
             continue
@@ -1042,8 +1142,13 @@ def _enregistrer_mails_ignores(
                 "Liste des mails avec PDF non retenus non enregistrée : "
                 "le mail sera réexaminé à la prochaine recherche."
             )
+            echec = True
             break
         vus.ajouter(identifiant)
+    if gmail and not echec:
+        nouveau = curseur if arret_limite else max(curseur, plus_recent)
+        if nouveau != curseur or not chemin_curseurs_ignores().exists():
+            _ecrire_curseur_ignores(cle_curseur, nouveau)
 
 
 def recuperer_factures(
