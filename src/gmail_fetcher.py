@@ -444,20 +444,8 @@ def _nom_fichier_sur(nom: str) -> str:
     return nom
 
 
-def _identifiant_message(client: imaplib.IMAP4_SSL, uid: bytes) -> str:
-    """Message-ID d'un mail, sans telecharger son contenu.
-
-    Permet d'ecarter les mails deja traites sans rapatrier leurs pieces
-    jointes : une boite Orange avec beaucoup de mails non lus reste ainsi
-    parcourue en entier, au lieu de relire toujours les memes 400 messages.
-    """
-    try:
-        statut, brut = client.fetch(uid, "(BODY.PEEK[HEADER.FIELDS (MESSAGE-ID)])")  # type: ignore[arg-type]
-    except imaplib.IMAP4.error:
-        return ""
-    if statut != "OK" or not brut or not isinstance(brut[0], tuple):
-        return ""
-    entete_brut = brut[0][1]
+def _message_id_depuis_entete(entete_brut: object) -> str:
+    """Message-ID extrait d'un en-tete brut (vide s'il est absent)."""
     entete = (
         entete_brut.decode("utf-8", errors="replace")
         if isinstance(entete_brut, bytes)
@@ -465,6 +453,104 @@ def _identifiant_message(client: imaplib.IMAP4_SSL, uid: bytes) -> str:
     )
     trouve = re.search(r"Message-ID:\s*(<[^>]+>)", entete, re.IGNORECASE)
     return trouve.group(1).strip() if trouve else ""
+
+
+def _rechercher_imap(
+    client: imaplib.IMAP4_SSL, criteres: tuple[str, ...], *, par_uid: bool
+) -> tuple[str, list[Any]]:
+    """Recherche IMAP par vrais UID (Gmail) ou par numeros de sequence."""
+    if par_uid:
+        return client.uid("search", *criteres)
+    return client.search(None, *criteres)
+
+
+def _recuperer_imap(
+    client: imaplib.IMAP4_SSL, uid: bytes, specification: str, *, par_uid: bool
+) -> tuple[str, list[Any]]:
+    """FETCH IMAP par vrai UID (Gmail) ou par numero de sequence."""
+    if par_uid:
+        return client.uid("fetch", uid.decode("ascii", errors="replace"), specification)
+    return client.fetch(uid, specification)  # type: ignore[arg-type]
+
+
+def _identifiant_message(
+    client: imaplib.IMAP4_SSL, uid: bytes, *, par_uid: bool = False
+) -> str:
+    """Message-ID d'un mail, sans telecharger son contenu.
+
+    Permet d'ecarter les mails deja traites sans rapatrier leurs pieces
+    jointes : une boite Orange avec beaucoup de mails non lus reste ainsi
+    parcourue en entier, au lieu de relire toujours les memes 400 messages.
+    Chez Gmail, `uid` est un vrai UID IMAP (`par_uid=True`) : la lecture ne
+    depend pas des numeros de sequence, qui changent quand un mail est supprime.
+    """
+    try:
+        statut, brut = _recuperer_imap(
+            client,
+            uid,
+            "(BODY.PEEK[HEADER.FIELDS (MESSAGE-ID)])",
+            par_uid=par_uid,
+        )
+    except imaplib.IMAP4.error:
+        return ""
+    if statut != "OK" or not brut or not isinstance(brut[0], tuple):
+        return ""
+    return _message_id_depuis_entete(brut[0][1])
+
+
+#: Nombre de mails dont les en-tetes sont demandes en une commande IMAP.
+LOT_ENTETES = 100
+
+
+def _identifiants_messages(
+    client: imaplib.IMAP4_SSL, uids: list[bytes], *, par_uid: bool = False
+) -> dict[bytes, str]:
+    """Message-ID de plusieurs mails, par lots, sans leur contenu.
+
+    Un seul aller-retour IMAP par lot remplace une requete par mail : la
+    recherche reste rapide meme avec des centaines de mails non lus. Avec
+    `par_uid=True`, la commande `UID FETCH` renvoie le numero de sequence puis
+    `UID <n>` : c'est ce vrai UID qui sert de cle.
+    """
+    resultat: dict[bytes, str] = {}
+    specification = "(BODY.PEEK[HEADER.FIELDS (MESSAGE-ID)])"
+    for debut in range(0, len(uids), LOT_ENTETES):
+        lot = uids[debut : debut + LOT_ENTETES]
+        if len(lot) == 1:
+            resultat[lot[0]] = _identifiant_message(client, lot[0], par_uid=par_uid)
+            continue
+        ensemble = b",".join(lot)
+        try:
+            statut, brut = _recuperer_imap(
+                client, ensemble, specification, par_uid=par_uid
+            )
+        except imaplib.IMAP4.error:
+            statut, brut = "NOK", []
+        if statut != "OK" or not brut:
+            for uid in lot:
+                resultat[uid] = _identifiant_message(client, uid, par_uid=par_uid)
+            continue
+        for element in brut:
+            if not isinstance(element, tuple) or len(element) < 2:
+                continue
+            prefixe, contenu = element[0], element[1]
+            if isinstance(prefixe, bytes):
+                texte = prefixe.decode("utf-8", errors="replace")
+            else:
+                texte = str(prefixe or "")
+            if par_uid:
+                trouve_uid = re.search(r"\bUID\s+(\d+)\b", texte, re.IGNORECASE)
+                uid = trouve_uid.group(1).encode("ascii") if trouve_uid else b""
+            else:
+                trouve_seq = re.match(r"\s*(\d+)\s", texte)
+                uid = trouve_seq.group(1).encode("ascii") if trouve_seq else b""
+            if uid in lot:
+                resultat[uid] = _message_id_depuis_entete(contenu)
+        # Un serveur qui repond partiellement est complete mail par mail.
+        for uid in lot:
+            if uid not in resultat:
+                resultat[uid] = _identifiant_message(client, uid, par_uid=par_uid)
+    return resultat
 
 
 def _chemin_libre(dossier: Path, nom: str) -> Path:
@@ -919,7 +1005,11 @@ def _date_imap(date_iso: str) -> str:
 def _chercher_mails(
     client: imaplib.IMAP4_SSL, depuis: str = "", gmail: bool = True
 ) -> tuple[list[bytes], bool]:
-    """Identifiants des mails a examiner, et vrai si le serveur a fait le tri."""
+    """Identifiants des mails a examiner, et vrai si le serveur a fait le tri.
+
+    Chez Gmail, les identifiants sont de vrais UID IMAP (`UID SEARCH`) ; chez
+    les autres boites, ce sont les numeros de sequence renvoyes par `SEARCH`.
+    """
     plancher = date_plancher(depuis)
     if gmail:
         apres = f" after:{plancher.replace('-', '/')}" if plancher else ""
@@ -927,8 +1017,8 @@ def _chercher_mails(
         reussi = False
         for requete in (RECHERCHE_GMAIL_PDF, RECHERCHE_GMAIL_FACTURES):
             try:
-                statut, donnees = client.search(
-                    None, f'(X-GM-RAW "{requete}{apres}")'
+                statut, donnees = _rechercher_imap(
+                    client, (f'(X-GM-RAW "{requete}{apres}")',), par_uid=True
                 )
             except imaplib.IMAP4.error as exc:
                 logger.debug("Recherche Gmail indisponible (%s) : %s", requete, exc)
@@ -950,7 +1040,7 @@ def _chercher_mails(
     criteres = ["UNSEEN"]
     if plancher:
         criteres.extend(["SINCE", _date_imap(plancher)])
-    statut, donnees = client.search(None, *criteres)
+    statut, donnees = _rechercher_imap(client, tuple(criteres), par_uid=gmail)
     if statut != "OK":
         logger.warning("Recherche IMAP impossible (statut %s).", statut)
         raise imaplib.IMAP4.error(f"Recherche impossible (statut {statut})")
@@ -962,11 +1052,14 @@ def _chercher_mails(
 
 
 def _chercher_uids(
-    client: imaplib.IMAP4_SSL, libelle: str, *criteres: str
+    client: imaplib.IMAP4_SSL,
+    libelle: str,
+    *criteres: str,
+    par_uid: bool = False,
 ) -> list[bytes] | None:
     """Identifiants renvoyes par une recherche ; None si indisponible."""
     try:
-        statut, donnees = client.search(None, *criteres)
+        statut, donnees = _rechercher_imap(client, criteres, par_uid=par_uid)
     except imaplib.IMAP4.error as exc:
         logger.debug("Recherche des mails lus indisponible (%s) : %s", libelle, exc)
         return None
@@ -983,13 +1076,15 @@ def _chercher_mails_ignores(
     if gmail:
         apres = f" after:{plancher.replace('-', '/')}" if plancher else ""
         requete = f"is:read has:attachment filename:pdf{apres}"
-        trouves = _chercher_uids(client, requete, f'(X-GM-RAW "{requete}")')
+        trouves = _chercher_uids(
+            client, requete, f'(X-GM-RAW "{requete}")', par_uid=True
+        )
         if trouves is not None:
             return trouves
     criteres = ["SEEN"]
     if plancher:
         criteres.extend(["SINCE", _date_imap(plancher)])
-    return _chercher_uids(client, "SEEN", *criteres) or []
+    return _chercher_uids(client, "SEEN", *criteres, par_uid=gmail) or []
 
 
 def _uid_entier(uid: bytes | str | int) -> int:
@@ -1019,13 +1114,58 @@ def _uidvalidite(client: imaplib.IMAP4_SSL) -> str:
     return trouve.group(0) if trouve else ""
 
 
+#: Suffixe des curseurs en vrais UID IMAP. Les curseurs sans ce suffixe
+#: contenaient des numeros de sequence : ils sont convertis a la mise a jour.
+VERSION_CURSEUR = "uid"
+
+
+def _uid_depuis_sequence(client: imaplib.IMAP4_SSL, sequence: int) -> int:
+    """UID IMAP du message situe a ce numero de sequence (0 s'il est absent).
+
+    Sert seulement a convertir un ancien curseur (numeros de sequence) en vrai
+    UID apres la mise a jour.
+    """
+    if sequence <= 0:
+        return 0
+    try:
+        statut, brut = client.fetch(str(sequence).encode("ascii"), "(UID)")  # type: ignore[arg-type]
+    except imaplib.IMAP4.error:
+        return 0
+    if statut != "OK" or not brut:
+        return 0
+    for element in brut:
+        # Sans litteral, imaplib renvoie directement des octets
+        # (`b"2 (UID 502)"`) ; avec un contenu, un couple (prefixe, contenu).
+        if isinstance(element, tuple):
+            if not element:
+                continue
+            prefixe: object = element[0]
+        elif element is not None:
+            prefixe = element
+        else:
+            continue
+        texte = (
+            prefixe.decode("utf-8", errors="replace")
+            if isinstance(prefixe, bytes)
+            else str(prefixe or "")
+        )
+        trouve = re.search(r"\bUID\s+(\d+)\b", texte, re.IGNORECASE)
+        if trouve:
+            return int(trouve.group(1))
+    return 0
+
+
 def _cle_curseur(boite: str, uidvalidite: str = "") -> str:
     """Identifie la boite connectee (adresse, nom lisible, UIDVALIDITY)."""
     adresse, _mot_de_passe = get_gmail_identifiants()
     cle = f"{str(adresse or '').strip().lower()}|{boite}"
     # Si Gmail reinitialise les UID (UIDVALIDITY change), la cle change :
     # l'ancien curseur est ignore et la boite est relue sans risque.
-    return f"{cle}|{uidvalidite}" if uidvalidite else cle
+    if uidvalidite:
+        cle = f"{cle}|{uidvalidite}"
+    # Le suffixe distingue les curseurs en vrais UID des anciens numeros de
+    # sequence, qui ne doivent jamais etre compares a des UID.
+    return f"{cle}|{VERSION_CURSEUR}"
 
 
 def _lire_fichier_curseurs() -> dict[str, Any]:
@@ -1038,9 +1178,31 @@ def _lire_fichier_curseurs() -> dict[str, Any]:
     return donnees if isinstance(donnees, dict) else {}
 
 
-def _lire_curseur_ignores(cle: str) -> int:
-    """UID le plus recent deja pris en compte pour cette boite (0 si inconnu)."""
-    return _uid_entier(_lire_fichier_curseurs().get(cle) or 0)
+def _curseur_migre(
+    client: imaplib.IMAP4_SSL, curseurs: dict[str, Any], cle_curseur: str
+) -> tuple[int, bool]:
+    """Curseur UID repris d'un ancien curseur ou de la liste deja remplie.
+
+    Returns:
+        (curseur en vrai UID, vrai si la boite avait deja un repere). Un repere
+        absent signifie premiere utilisation de la boite.
+    """
+    cle_ancienne = cle_curseur.removesuffix(f"|{VERSION_CURSEUR}")
+    if cle_ancienne in curseurs:
+        sequence = _uid_entier(curseurs.get(cle_ancienne) or 0)
+        return _uid_depuis_sequence(client, sequence), True
+    if not chemin_curseurs_ignores().exists():
+        # Premiere utilisation : les mails deja listes servent de point de
+        # depart, pour ne pas reparcourir les anciens mails apres la mise a
+        # jour. On ne filtre pas sur `boite` : d'anciennes entrees contiennent
+        # un nom de fichier a la place du nom de la boite. Leurs anciens UID
+        # sont des numeros de sequence.
+        sequence = 0
+        for entree in mails_ignores.lister(chemin_mails_ignores()):
+            sequence = max(sequence, _uid_entier(str(entree.get("uid") or "")))
+        if sequence > 0:
+            return _uid_depuis_sequence(client, sequence), True
+    return 0, False
 
 
 def _ecrire_curseur_ignores(cle: str, uid: int) -> None:
@@ -1084,14 +1246,12 @@ def _enregistrer_mails_ignores(
     candidats = _chercher_mails_ignores(client, depuis, gmail)
     tries = sorted(candidats, key=_uid_entier, reverse=True)
     cle_curseur = _cle_curseur(boite, _uidvalidite(client)) if gmail else ""
-    curseur = _lire_curseur_ignores(cle_curseur) if gmail else 0
-    if gmail and curseur <= 0 and not chemin_curseurs_ignores().exists():
-        # Premiere utilisation : les mails deja listes servent de point de
-        # depart, pour ne pas reparcourir les anciens mails apres la mise a jour.
-        for entree in mails_ignores.lister(chemin_mails_ignores()):
-            if str(entree.get("boite") or "") != boite:
-                continue
-            curseur = max(curseur, _uid_entier(str(entree.get("uid") or "")))
+    curseurs = _lire_fichier_curseurs() if gmail else {}
+    cle_presente = gmail and cle_curseur in curseurs
+    curseur = _uid_entier(curseurs.get(cle_curseur) or 0) if gmail else 0
+    curseur_etabli = cle_presente
+    if gmail and not curseur_etabli:
+        curseur, curseur_etabli = _curseur_migre(client, curseurs, cle_curseur)
     plus_recent = max((_uid_entier(uid) for uid in tries), default=0)
     restants = LIMITE_IGNORES
     echec = False
@@ -1107,12 +1267,14 @@ def _enregistrer_mails_ignores(
             break
         if uid in deja_examines:
             continue
-        identifiant = _identifiant_message(client, uid)
+        identifiant = _identifiant_message(client, uid, par_uid=gmail)
         if identifiant and identifiant in vus:
+            continue
+        if not identifiant and _identifiant_secours(uid) in vus:
             continue
         restants -= 1
         try:
-            statut, brut = client.fetch(uid, "(RFC822)")  # type: ignore[arg-type]
+            statut, brut = _recuperer_imap(client, uid, "(RFC822)", par_uid=gmail)
         except imaplib.IMAP4.error as exc:
             logger.debug("Mail lu illisible (uid %s) : %s", uid, exc)
             continue
@@ -1146,8 +1308,15 @@ def _enregistrer_mails_ignores(
             break
         vus.ajouter(identifiant)
     if gmail and not echec:
-        nouveau = curseur if arret_limite else max(curseur, plus_recent)
-        if nouveau != curseur or not chemin_curseurs_ignores().exists():
+        # Une boite sans curseur connu part des 20 mails lus les plus recents :
+        # les plus anciens ne sont pas repris aux recherches suivantes. Avec un
+        # curseur deja etabli, une limite atteinte sur de nouveaux mails garde
+        # le curseur en place pour reprendre les mails restants au tour suivant.
+        if arret_limite and curseur_etabli:
+            nouveau = curseur
+        else:
+            nouveau = max(curseur, plus_recent)
+        if nouveau != curseur or not cle_presente:
             _ecrire_curseur_ignores(cle_curseur, nouveau)
 
 
@@ -1205,6 +1374,7 @@ def recuperer_factures(
         connecte = True
 
         identifiants, gmail_a_trie = _chercher_mails(client, depuis, gmail)
+        entetes = _identifiants_messages(client, identifiants, par_uid=gmail)
 
         examines = 0
         deja_examines: set[bytes] = set()
@@ -1215,10 +1385,10 @@ def recuperer_factures(
             # Identifiant lu dans l'en-tete seul : les mails deja traites ne
             # sont pas rapatries une seconde fois et ne consomment pas le
             # quota de mails examines (sinon les plus anciens seraient perdus).
-            identifiant = _identifiant_message(client, uid)
+            identifiant = entetes.get(uid, "")
             if identifiant and identifiant in vus:
                 continue
-            statut, brut = client.fetch(uid, "(RFC822)")  # type: ignore[arg-type]
+            statut, brut = _recuperer_imap(client, uid, "(RFC822)", par_uid=gmail)
             if statut != "OK" or not brut or not isinstance(brut[0], tuple):
                 continue
             message = email.message_from_bytes(brut[0][1])
@@ -1315,10 +1485,10 @@ def recuperer_factures(
 
 
 def _message_depuis_uid(
-    client: imaplib.IMAP4_SSL, uid: bytes
+    client: imaplib.IMAP4_SSL, uid: bytes, *, par_uid: bool = False
 ) -> Message | None:
     try:
-        statut, brut = client.fetch(uid, "(RFC822)")  # type: ignore[arg-type]
+        statut, brut = _recuperer_imap(client, uid, "(RFC822)", par_uid=par_uid)
     except imaplib.IMAP4.error:
         return None
     if statut != "OK" or not brut or not isinstance(brut[0], tuple):
@@ -1330,7 +1500,7 @@ def _message_depuis_uid(
 
 
 def _chercher_par_message_id(
-    client: imaplib.IMAP4_SSL, message_id: str
+    client: imaplib.IMAP4_SSL, message_id: str, *, par_uid: bool = False
 ) -> list[bytes]:
     """Retrouve un mail par son en-tete Message-ID (lecture seule)."""
     for brute in dict.fromkeys((message_id, message_id.strip("<>"))):
@@ -1339,8 +1509,10 @@ def _chercher_par_message_id(
         if not valeur:
             continue
         try:
-            statut, donnees = client.search(
-                None, "HEADER", "Message-ID", f'"{valeur}"'
+            statut, donnees = _rechercher_imap(
+                client,
+                ("HEADER", "Message-ID", f'"{valeur}"'),
+                par_uid=par_uid,
             )
         except imaplib.IMAP4.error:
             return []
@@ -1352,14 +1524,14 @@ def _chercher_par_message_id(
 
 
 def _retrouver_message_ignore(
-    client: imaplib.IMAP4_SSL, entree: dict[str, Any]
+    client: imaplib.IMAP4_SSL, entree: dict[str, Any], *, par_uid: bool = False
 ) -> Message | None:
     """Retrouve le mail d'une entree de la liste, par Message-ID puis par UID."""
     message_id = str(entree.get("message_id") or "").strip()
     uid = str(entree.get("uid") or "").strip()
     if message_id and not message_id.startswith("uid:"):
-        for candidat in _chercher_par_message_id(client, message_id):
-            message = _message_depuis_uid(client, candidat)
+        for candidat in _chercher_par_message_id(client, message_id, par_uid=par_uid):
+            message = _message_depuis_uid(client, candidat, par_uid=par_uid)
             if message is None:
                 continue
             trouve = str(message.get("Message-ID") or "").strip()
@@ -1367,7 +1539,9 @@ def _retrouver_message_ignore(
                 continue
             return message
     if uid:
-        message = _message_depuis_uid(client, uid.encode("ascii", errors="ignore"))
+        message = _message_depuis_uid(
+            client, uid.encode("ascii", errors="ignore"), par_uid=par_uid
+        )
         if message is not None:
             trouve = str(message.get("Message-ID") or "").strip()
             if message_id.startswith("uid:") or not trouve or trouve == message_id:
@@ -1407,7 +1581,7 @@ def recuperer_mail_ignore(
     client: imaplib.IMAP4_SSL | None = None
     try:
         client = _connecter_imap(hote, port, adresse, mot_de_passe, nom, gmail=gmail)
-        message = _retrouver_message_ignore(client, entree)
+        message = _retrouver_message_ignore(client, entree, par_uid=gmail)
         if message is None:
             raise ErreurGmail(
                 "Ce mail est introuvable dans la boîte. Il a peut-être été supprimé ou déplacé."

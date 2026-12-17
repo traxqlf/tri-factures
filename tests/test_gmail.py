@@ -109,10 +109,44 @@ class ClientImapFactice:
         self.fetch_appeles.append((uid, specification))
         if self.erreur_fetch:
             raise gmail_fetcher.imaplib.IMAP4.error("fetch")
+        if b"," in uid:
+            reponse: list[object] = []
+            for numero in uid.split(b","):
+                if "HEADER.FIELDS" in specification:
+                    entete = self.entetes.get(
+                        numero, b"Message-ID: <m1@example.com>\r\n"
+                    )
+                    reponse.append(
+                        (
+                            numero
+                            + b" (UID "
+                            + numero
+                            + b" BODY[HEADER.FIELDS (MESSAGE-ID)] {0}",
+                            entete,
+                        )
+                    )
+                else:
+                    reponse.append(
+                        (numero + b" (RFC822 {0}", self.messages.get(numero, b""))
+                    )
+                reponse.append(b")")
+            return "OK", reponse
         if "HEADER.FIELDS" in specification:
             return "OK", [(b"", self.entetes.get(uid, b"Message-ID: <m1@example.com>\r\n"))]
         contenu = self.messages.get(uid, b"")
         return "OK", [(b"", contenu)]
+
+    def uid(self, command: str, *args: object) -> tuple[str, list[object]]:
+        command = command.lower()
+        if command == "search":
+            return self.search(None, *[str(arg) for arg in args])
+        if command == "fetch":
+            uid = args[0]
+            assert isinstance(uid, (bytes, str))
+            return self.fetch(
+                uid.encode() if isinstance(uid, str) else uid, str(args[1])
+            )
+        return "NOK", []
 
     def close(self) -> None:
         if self.close_erreur:
@@ -250,6 +284,30 @@ def test_identifiant_message(monkeypatch: pytest.MonkeyPatch) -> None:
     assert gmail_fetcher._identifiant_message(client, b"1") == ""
     client.fetch = lambda *_a, **_k: ("NOK", [])  # type: ignore[method-assign]
     assert gmail_fetcher._identifiant_message(client, b"1") == ""
+
+
+def test_identifiants_messages_par_lot() -> None:
+    client = ClientImapFactice("h", 1)
+    client.entetes[b"1"] = b"Message-ID: <a@example.com>\r\n"
+    client.entetes[b"2"] = b"Message-ID: <b@example.com>\r\n"
+    identifiants = gmail_fetcher._identifiants_messages(client, [b"1", b"2"])
+    assert identifiants == {b"1": "<a@example.com>", b"2": "<b@example.com>"}
+    assert len(client.fetch_appeles) == 1
+    assert client.fetch_appeles[0][0] == b"1,2"
+
+
+def test_identifiants_messages_plus_de_100_par_lots() -> None:
+    client = ClientImapFactice("h", 1)
+    uids = [str(numero).encode() for numero in range(1, 121)]
+    for uid in uids:
+        client.entetes[uid] = f"Message-ID: <{uid.decode()}@example.com>\r\n".encode()
+    identifiants = gmail_fetcher._identifiants_messages(client, uids)
+    assert len(identifiants) == 120
+    assert identifiants[b"1"] == "<1@example.com>"
+    assert identifiants[b"120"] == "<120@example.com>"
+    assert len(client.fetch_appeles) == 2
+    assert client.fetch_appeles[0][0] == b",".join(uids[:100])
+    assert client.fetch_appeles[1][0] == b",".join(uids[100:])
 
 
 def test_pieces_jointes_pdf() -> None:

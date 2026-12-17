@@ -1359,6 +1359,33 @@ def test_bouton_arret_du_tri(navigateur) -> None:
         page.close()
 
 
+def test_bouton_a_verifier_affiche_pendant_le_tri(navigateur) -> None:
+    tableaux, bilan = dessiner_tableaux(nombre=2)
+    bilan["a_verifier"] = 2
+    etat = etat_interface(tableaux=tableaux, bilan=bilan, fichiers=2)
+    page = ouvrir_interface(navigateur, etat)
+    try:
+        assert page.locator("#bouton-a-verifier").is_visible()
+        page.click("#bouton-lancer")
+        page.wait_for_selector("#bouton-arreter-tri:not([hidden])")
+        assert page.locator("#bouton-a-verifier").is_hidden()
+        assert page.locator("#bouton-reessayer-verifier").is_hidden()
+
+        page.evaluate(
+            """window.surEvenement({
+                nature: "anomalie",
+                fichier: "facture.pdf",
+                message: "Placée dans À vérifier"
+            })"""
+        )
+        assert page.locator("#resultat-a-verifier").inner_text() == "1"
+        assert page.locator("#bouton-a-verifier").is_visible()
+        assert page.locator("#bouton-reessayer-verifier").is_visible()
+        assert page.locator("#bouton-arreter-tri").is_visible()
+    finally:
+        page.close()
+
+
 def test_ecran_de_restauration(navigateur) -> None:
     etat = etat_interface()
     page = ouvrir_interface(navigateur, etat)

@@ -3118,6 +3118,8 @@ function remettreCompteursAZero() {
   document.getElementById("resultat-factures").textContent = "0";
   document.getElementById("resultat-doublons").textContent = "0";
   document.getElementById("resultat-a-verifier").textContent = "0";
+  // Les boutons du dossier réapparaissent dès la première facture à vérifier.
+  majBoutonsVerification(false);
 }
 
 function incrementerCompteur(evenement) {

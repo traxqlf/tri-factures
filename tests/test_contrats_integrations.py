@@ -71,6 +71,18 @@ class ContratImap:
             return "OK", [(b"", self.entetes[uid])]
         return "OK", [(b"", self.messages[uid])]
 
+    def uid(self, command: str, *args: object) -> tuple[str, list[object]]:
+        self.commandes.append(("uid", command, *args))
+        if command.lower() == "search":
+            return self.search(None, *[str(arg) for arg in args])
+        if command.lower() == "fetch":
+            uid = args[0]
+            assert isinstance(uid, (bytes, str))
+            return self.fetch(
+                uid.encode() if isinstance(uid, str) else uid, str(args[1])
+            )
+        return "NOK", []
+
     def logout(self) -> None:
         self.commandes.append(("logout",))
 

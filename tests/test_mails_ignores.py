@@ -149,6 +149,12 @@ class ImapFactice:
         self.non_lus: bytes = b""
         self.lus: bytes = b""
         self.uidvalidite: bytes = b""
+        # Correspondance numero de sequence -> vrai UID IMAP (identite par
+        # defaut). Permet de verifier que le code ne confond pas les deux.
+        self.uids: dict[bytes, bytes] = {}
+        self.recherches_uid: list[str] = []
+        self.uid_fetch_appeles: list[tuple[bytes, str]] = []
+        self.erreur_xgmraw = False
 
     def login(self, adresse: str, mot_de_passe: str) -> tuple[str, list[bytes]]:
         self.commandes.append(("login", adresse, mot_de_passe))
@@ -178,6 +184,8 @@ class ImapFactice:
         texte = " ".join(str(critere) for critere in criteres)
         self.recherches.append(texte)
         if "X-GM-RAW" in texte:
+            if self.erreur_xgmraw:
+                raise gmail_fetcher.imaplib.IMAP4.error("X-GM-RAW indisponible")
             return "OK", [self.lus if "is:read" in texte else self.non_lus]
         if "HEADER" in texte:
             valeur = str(criteres[-1]).strip('"')
@@ -192,9 +200,70 @@ class ImapFactice:
     def fetch(self, uid: bytes, specification: str) -> tuple[str, list[object]]:
         self.commandes.append(("fetch", uid, specification))
         self.fetch_appeles.append((uid, specification))
+        if specification.replace(" ", "").upper() == "(UID)":
+            uid_reel = self.uids.get(uid, uid)
+            if uid_reel not in self.messages and uid_reel not in self.entetes:
+                return "OK", [None]
+            # Comme imaplib sans litteral : une reponse en octets, pas un couple.
+            return "OK", [uid + b" (UID " + uid_reel + b")"]
+        if b"," in uid:
+            reponse: list[object] = []
+            for numero in uid.split(b","):
+                if "HEADER.FIELDS" in specification:
+                    reponse.append(
+                        (
+                            numero + b" (BODY[HEADER.FIELDS (MESSAGE-ID)] {0}",
+                            self.entetes.get(numero, b""),
+                        )
+                    )
+                else:
+                    reponse.append(
+                        (numero + b" (RFC822 {0}", self.messages.get(numero, b""))
+                    )
+                reponse.append(b")")
+            return "OK", reponse
         if "HEADER.FIELDS" in specification:
             return "OK", [(b"", self.entetes.get(uid, b""))]
         return "OK", [(b"", self.messages.get(uid, b""))]
+
+    def uid(self, command: str, *args: object) -> tuple[str, list[object]]:
+        command = command.upper()
+        self.commandes.append(("uid", command, *args))
+        if command == "SEARCH":
+            criteres = [str(critere) for critere in args]
+            self.recherches_uid.append(" ".join(criteres))
+            statut, donnees = self.search(None, *criteres)
+            sequences = (donnees[0] or b"").split() if donnees else []
+            return statut, [
+                b" ".join(self.uids.get(sequence, sequence) for sequence in sequences)
+            ]
+        if command == "FETCH":
+            uid = args[0]
+            specification = args[1]
+            assert isinstance(uid, (bytes, str))
+            assert isinstance(specification, str)
+            if isinstance(uid, str):
+                uid = uid.encode("ascii")
+            self.uid_fetch_appeles.append((uid, specification))
+            self.fetch_appeles.append((uid, specification))
+            if b"," in uid:
+                reponse: list[object] = []
+                for numero in uid.split(b","):
+                    if "HEADER.FIELDS" in specification:
+                        prefixe = numero + b" (UID " + numero + b" BODY[HEADER.FIELDS (MESSAGE-ID)] {0}"
+                        contenu = self.entetes.get(numero, b"")
+                    else:
+                        prefixe = numero + b" (UID " + numero + b" RFC822 {0}"
+                        contenu = self.messages.get(numero, b"")
+                    reponse.append((prefixe, contenu))
+                    reponse.append(b")")
+                return "OK", reponse
+            if "HEADER.FIELDS" in specification:
+                contenu = self.entetes.get(uid, b"")
+            else:
+                contenu = self.messages.get(uid, b"")
+            return "OK", [(uid + b" (UID " + uid + b" {0}", contenu), b")"]
+        raise AssertionError(f"Commande UID inattendue : {command}")
 
     def close(self) -> None:
         self.commandes.append(("close",))
@@ -499,6 +568,45 @@ def test_gmail_plus_de_20_nouveaux_mails_ne_perd_aucun_mail(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     client = ImapFactice("imap.gmail.com", 993)
+    client.messages[b"1"] = _message_mail("Facture 1", message_id="<f1@example.com>")
+    client.entetes[b"1"] = b"Message-ID: <f1@example.com>\r\n"
+    client.lus = b"1"
+    _configurer_gmail(monkeypatch, "moi@gmail.com", client)
+    destination = tmp_path / "entree"
+
+    # Premier passage : le curseur part du mail deja present (UID 1).
+    gmail_fetcher.recuperer_factures(destination, limite=10)
+    assert len(gmail_fetcher.lister_mails_ignores()) == 1
+
+    # 25 nouveaux mails lus arrivent apres le curseur.
+    for numero in range(2, 27):
+        uid = str(numero).encode()
+        client.messages[uid] = _message_mail(
+            f"Facture {numero}",
+            message_id=f"<f{numero}@example.com>",
+        )
+        client.entetes[uid] = f"Message-ID: <f{numero}@example.com>\r\n".encode()
+    client.lus = b" ".join(str(numero).encode() for numero in range(1, 27))
+
+    gmail_fetcher.recuperer_factures(destination, limite=10)
+    assert len(gmail_fetcher.lister_mails_ignores()) == 21
+
+    # Le curseur n'a pas avance : la recherche suivante reprend les 5 mails
+    # restants au lieu de les perdre.
+    gmail_fetcher.recuperer_factures(destination, limite=10)
+    objets = {m["objet"] for m in gmail_fetcher.lister_mails_ignores()}
+    assert objets == {f"Facture {numero}" for numero in range(1, 27)}
+
+    # Une fois tout examine, plus aucun mail n'est relu.
+    fetches_avant = list(client.fetch_appeles)
+    gmail_fetcher.recuperer_factures(destination, limite=10)
+    assert client.fetch_appeles == fetches_avant
+
+
+def test_gmail_premiere_recherche_garde_les_20_mails_les_plus_recents(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = ImapFactice("imap.gmail.com", 993)
     for numero in range(1, 26):
         uid = str(numero).encode()
         client.messages[uid] = _message_mail(
@@ -510,16 +618,101 @@ def test_gmail_plus_de_20_nouveaux_mails_ne_perd_aucun_mail(
     _configurer_gmail(monkeypatch, "moi@gmail.com", client)
     destination = tmp_path / "entree"
 
+    # Sans curseur connu, on liste les 20 mails les plus recents puis le
+    # curseur avance au plus recent : pas de parcours sans fin des anciens.
     gmail_fetcher.recuperer_factures(destination, limite=10)
     assert len(gmail_fetcher.lister_mails_ignores()) == 20
-
-    # Le curseur n'a pas avance : la recherche suivante reprend les 5 mails
-    # restants au lieu de les perdre.
+    fetches_avant = list(client.fetch_appeles)
     gmail_fetcher.recuperer_factures(destination, limite=10)
-    objets = {m["objet"] for m in gmail_fetcher.lister_mails_ignores()}
-    assert objets == {f"Facture {numero}" for numero in range(1, 26)}
+    assert client.fetch_appeles == fetches_avant
 
-    # Une fois tout examine, plus aucun mail n'est relu.
+
+def test_gmail_migration_reprend_le_plus_recent_meme_boite_invalide(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = ImapFactice("imap.gmail.com", 993)
+    client.messages[b"7"] = _message_mail("Ancien mail", message_id="<old@example.com>")
+    client.entetes[b"7"] = b"Message-ID: <old@example.com>\r\n"
+    client.messages[b"9"] = _message_mail("Nouveau mail", message_id="<new@example.com>")
+    client.entetes[b"9"] = b"Message-ID: <new@example.com>\r\n"
+    client.lus = b"7 9"
+    _configurer_gmail(monkeypatch, "moi@gmail.com", client)
+    ancienne = _entree_gmail("<old@example.com>", "7")
+    ancienne["boite"] = "F523A093185.pdf"
+    assert mails_ignores.ajouter(gmail_fetcher.chemin_mails_ignores(), ancienne)
+
+    gmail_fetcher.recuperer_factures(tmp_path / "entree", limite=10)
+
+    # L'ancien mail (UID 7) n'est pas relu ; seul le nouveau (UID 9) est ajoute.
+    telechargements = [
+        uid for uid, spec in client.fetch_appeles if "RFC822" in spec
+    ]
+    assert b"7" not in telechargements
+    assert b"9" in telechargements
+    objets = {m["objet"] for m in gmail_fetcher.lister_mails_ignores()}
+    assert "Nouveau mail" in objets
+    assert "Ancien mail" not in objets
+
+
+def test_gmail_migration_plus_de_20_nouveaux_mails_ne_perd_aucun_mail(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = ImapFactice("imap.gmail.com", 993)
+    client.messages[b"7"] = _message_mail("Ancien mail", message_id="<old@example.com>")
+    client.entetes[b"7"] = b"Message-ID: <old@example.com>\r\n"
+    _configurer_gmail(monkeypatch, "moi@gmail.com", client)
+    ancienne = _entree_gmail("<old@example.com>", "7")
+    assert mails_ignores.ajouter(gmail_fetcher.chemin_mails_ignores(), ancienne)
+
+    # 25 nouveaux mails lus arrivent apres l'ancien mail (UID 7).
+    for numero in range(8, 33):
+        uid = str(numero).encode()
+        client.messages[uid] = _message_mail(
+            f"Nouveau {numero}",
+            message_id=f"<n{numero}@example.com>",
+        )
+        client.entetes[uid] = f"Message-ID: <n{numero}@example.com>\r\n".encode()
+    client.lus = b" ".join(str(numero).encode() for numero in range(7, 33))
+    destination = tmp_path / "entree"
+
+    # La migration fixe le curseur a 7 : les 20 plus recents sont listes,
+    # puis les 5 restants le sont a la recherche suivante.
+    gmail_fetcher.recuperer_factures(destination, limite=10)
+    assert len(gmail_fetcher.lister_mails_ignores()) == 21
+    gmail_fetcher.recuperer_factures(destination, limite=10)
+    mails = gmail_fetcher.lister_mails_ignores()
+    assert len(mails) == 26
+    assert {f"Nouveau {n}" for n in range(8, 33)} <= {m["objet"] for m in mails}
+
+    fetches_avant = list(client.fetch_appeles)
+    gmail_fetcher.recuperer_factures(destination, limite=10)
+    assert client.fetch_appeles == fetches_avant
+
+
+def test_gmail_mails_sans_message_id_ne_bloquent_pas_la_recherche(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = ImapFactice("imap.gmail.com", 993)
+    client.messages[b"1"] = _message_mail("Ancien mail", message_id="<old@example.com>")
+    client.entetes[b"1"] = b"Message-ID: <old@example.com>\r\n"
+    _configurer_gmail(monkeypatch, "moi@gmail.com", client)
+    ancienne = _entree_gmail("<old@example.com>", "1")
+    assert mails_ignores.ajouter(gmail_fetcher.chemin_mails_ignores(), ancienne)
+
+    for numero in range(2, 27):
+        uid = str(numero).encode()
+        client.messages[uid] = _message_mail(f"Sans id {numero}", message_id=None)
+        client.entetes[uid] = b""
+    client.lus = b" ".join(str(numero).encode() for numero in range(1, 27))
+    destination = tmp_path / "entree"
+
+    gmail_fetcher.recuperer_factures(destination, limite=10)
+    assert len(gmail_fetcher.lister_mails_ignores()) == 21
+    gmail_fetcher.recuperer_factures(destination, limite=10)
+    mails = gmail_fetcher.lister_mails_ignores()
+    assert len(mails) == 26
+    assert {f"Sans id {n}" for n in range(2, 27)} <= {m["objet"] for m in mails}
+
     fetches_avant = list(client.fetch_appeles)
     gmail_fetcher.recuperer_factures(destination, limite=10)
     assert client.fetch_appeles == fetches_avant
@@ -549,6 +742,117 @@ def test_gmail_curseur_suit_uidvalidity(
     gmail_fetcher.recuperer_factures(destination, limite=10)
     objets = {m["objet"] for m in gmail_fetcher.lister_mails_ignores()}
     assert objets == {"Ancien message", "Nouveau message"}
+
+
+def test_gmail_curseur_utilise_les_vrais_uid_imap(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = ImapFactice("imap.gmail.com", 993)
+    client.uidvalidite = b"11"
+    # Les numeros de sequence (1, 2) different des vrais UID IMAP (501, 502).
+    client.uids = {b"1": b"501", b"2": b"502"}
+    for uid in client.uids.values():
+        client.messages[uid] = _message_mail(
+            f"Facture {uid.decode()}", message_id=f"<f{uid.decode()}@example.com>"
+        )
+        client.entetes[uid] = f"Message-ID: <f{uid.decode()}@example.com>\r\n".encode()
+    client.lus = b"1 2"
+    _configurer_gmail(monkeypatch, "moi@gmail.com", client)
+    destination = tmp_path / "entree"
+    cle = gmail_fetcher._cle_curseur("Gmail", "11")
+
+    gmail_fetcher.recuperer_factures(destination, limite=10)
+
+    assert len(gmail_fetcher.lister_mails_ignores()) == 2
+    curseurs = json.loads(
+        gmail_fetcher.chemin_curseurs_ignores().read_text(encoding="utf-8")
+    )
+    assert curseurs == {cle: 502}
+    assert any("X-GM-RAW" in recherche for recherche in client.recherches_uid)
+
+    # Un ancien mail est supprime : les numeros de sequence se decalent. Le
+    # nouveau mail lu (UID 503) prend la sequence 2, deja depassee par
+    # l'ancien curseur en numero de sequence : seul un curseur en UID le voit.
+    client.uids = {b"1": b"502", b"2": b"503"}
+    client.messages[b"503"] = _message_mail(
+        "Facture 503", message_id="<f503@example.com>"
+    )
+    client.entetes[b"503"] = b"Message-ID: <f503@example.com>\r\n"
+    client.lus = b"1 2"
+    avant = len(client.uid_fetch_appeles)
+
+    gmail_fetcher.recuperer_factures(destination, limite=10)
+
+    objets = {mail["objet"] for mail in gmail_fetcher.lister_mails_ignores()}
+    assert objets == {"Facture 501", "Facture 502", "Facture 503"}
+    telechargements = [
+        uid
+        for uid, spec in client.uid_fetch_appeles[avant:]
+        if "RFC822" in spec
+    ]
+    assert b"503" in telechargements
+    assert b"502" not in telechargements
+    curseurs = json.loads(
+        gmail_fetcher.chemin_curseurs_ignores().read_text(encoding="utf-8")
+    )
+    assert curseurs[cle] == 503
+
+
+def test_gmail_repli_sur_seen_renvoie_aussi_des_uid(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = ImapFactice("imap.gmail.com", 993)
+    client.uidvalidite = b"11"
+    client.uids = {b"1": b"501"}
+    client.messages[b"501"] = _message_mail(
+        "Facture 501", message_id="<f501@example.com>"
+    )
+    client.entetes[b"501"] = b"Message-ID: <f501@example.com>\r\n"
+    client.lus = b"1"
+    # La recherche avancee de Gmail echoue : le repli SEEN doit rester en UID.
+    client.erreur_xgmraw = True
+    _configurer_gmail(monkeypatch, "moi@gmail.com", client)
+
+    gmail_fetcher.recuperer_factures(tmp_path / "entree", limite=10)
+
+    assert [mail["objet"] for mail in gmail_fetcher.lister_mails_ignores()] == [
+        "Facture 501"
+    ]
+    curseurs = json.loads(
+        gmail_fetcher.chemin_curseurs_ignores().read_text(encoding="utf-8")
+    )
+    assert curseurs[gmail_fetcher._cle_curseur("Gmail", "11")] == 501
+    assert any("SEEN" in recherche for recherche in client.recherches_uid)
+
+
+def test_gmail_ancien_curseur_en_sequence_devient_un_vrai_uid(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = ImapFactice("imap.gmail.com", 993)
+    client.uidvalidite = b"11"
+    client.uids = {b"1": b"501", b"2": b"502", b"3": b"503"}
+    for uid in client.uids.values():
+        client.messages[uid] = _message_mail(
+            f"Facture {uid.decode()}", message_id=f"<f{uid.decode()}@example.com>"
+        )
+        client.entetes[uid] = f"Message-ID: <f{uid.decode()}@example.com>\r\n".encode()
+    client.lus = b"1 2 3"
+    _configurer_gmail(monkeypatch, "moi@gmail.com", client)
+    chemin = gmail_fetcher.chemin_curseurs_ignores()
+    chemin.parent.mkdir(parents=True, exist_ok=True)
+    # Ancien format : numero de sequence 2 (les mails 501 et 502 sont deja
+    # passes). Le mail 503 est plus recent et doit etre examine.
+    chemin.write_text(json.dumps({"moi@gmail.com|Gmail|11": 2}), encoding="utf-8")
+
+    gmail_fetcher.recuperer_factures(tmp_path / "entree", limite=10)
+
+    assert [mail["objet"] for mail in gmail_fetcher.lister_mails_ignores()] == [
+        "Facture 503"
+    ]
+    assert (b"2", "(UID)") in client.fetch_appeles
+    curseurs = json.loads(chemin.read_text(encoding="utf-8"))
+    assert curseurs[gmail_fetcher._cle_curseur("Gmail", "11")] == 503
+    assert curseurs == {"moi@gmail.com|Gmail|11": 2, gmail_fetcher._cle_curseur("Gmail", "11"): 503}
 
 
 def test_orange_continue_les_mails_lus_plus_anciens_apres_la_limite(

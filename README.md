@@ -387,11 +387,12 @@ acceptées ; un refus ne mémorise rien.
   et les conditions générales reconnues par leur nom de fichier, puis place les
   documents non reconnus dans `A_VERIFIER/`. Les mails déjà lus avec un PDF ne
   sont pas récupérés automatiquement : ils apparaissent dans la liste des mails
-  avec PDF non retenus pour une récupération manuelle. Côté Gmail, seuls les
-  20 mails lus les plus récents avec un PDF sont proposés à chaque recherche,
-  puis les mails plus anciens sont repris aux recherches suivantes. Côté
-  Orange, les mails lus sont examinés au fur et à mesure des recherches (20
-  nouveaux mails par recherche). Côté Outlook, les mails sans mot-clé facture
+  avec PDF non retenus pour une récupération manuelle. Côté Gmail, la première
+  recherche propose les 20 mails lus les plus récents avec un PDF ; les mails
+  plus anciens que cette première liste ne sont pas repris automatiquement.
+  Les nouveaux mails lus sont ensuite repris aux recherches suivantes (20 par
+  recherche). Côté Orange, les mails lus sont examinés au fur et à mesure des
+  recherches (20 nouveaux mails par recherche). Côté Outlook, les mails sans mot-clé facture
   qui contiennent un PDF sont listés de la même façon ; lors de la première
   recherche après la mise à jour, les mails déjà ignorés auparavant sont
   repris une fois dans cette liste.
